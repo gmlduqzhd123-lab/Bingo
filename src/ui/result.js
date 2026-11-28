@@ -5,6 +5,7 @@ import { store, savedSets, getSet, loadSoloStats, recordSetMastery, recordLearni
 import { sfx, ac } from '../utils/audio.js';
 import { submitReviewResult } from '../utils/cloud.js';
 import { exportResultCardPng } from '../utils/exportCard.js';
+import { hydrateImages } from '../utils/imageStore.js';
 import { printQuestionSheet } from './print.js';
 import { $, esc, app, actions, show, toast, announce, confetti, recordSoloResult, soloStatsHTML, openModal, closeModal, saveGame, renderImgTag } from './shared.js';
 
@@ -73,7 +74,7 @@ export async function gameOver(reason) {
     const { rank } = computeStanding(S);
     const st = S.teams[0].stats || {};
     const stars = computeSetStars(rank(0) < rank(1), st.correct || 0, st.wrong || 0);
-    if (stars > 0 && S.setId) recordSetMastery(S.setId, stars, score(S, 0));
+    if (stars > 0 && S.setId && !S.customQuestions && S.setId !== '__weak_bank__') recordSetMastery(S.setId, stars, score(S, 0));
   }
   if (actions.render) actions.render();
   sfx('fanfare');
@@ -161,6 +162,7 @@ export function openReviewModal() {
         <div class="rev-a ${hideAns ? 'blur' : ''}">정답: ${formatRichText(t.q.a)}</div>
         ${t.q.explain ? `<div class="rev-ex">💡 ${formatRichText(t.q.explain)}</div>` : ''}
       </div>`).join('') : '<div class="hint" style="text-align:center;padding:24px">해당하는 문제가 없어요! 👏</div>';
+    hydrateImages($('#rev-list'));
   };
   box.querySelectorAll('[data-rtab]').forEach(b => b.onclick = () => { tab = b.dataset.rtab; draw(); });
   $('#rev-toggle').onclick = () => { hideAns = !hideAns; draw(); };

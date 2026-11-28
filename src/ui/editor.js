@@ -897,17 +897,18 @@ export function initEditor() {
     $('#m-close').onclick = closeModal;
   };
 
-  $('#sets-backup').onclick = () => {
+  $('#sets-backup').onclick = async () => {
     const sets = savedSets();
     if (!sets.length) { toast('백업할 저장된 문제 세트가 없어요'); return; }
-    const payload = JSON.stringify({ app: 'bingo-quiz', v: 1, exportedAt: new Date().toISOString(), sets }, null, 2);
+    const portableSets = await Promise.all(sets.map(async s => ({ ...s, text: await inlineIdbImagesInText(s.text) })));
+    const payload = JSON.stringify({ app: 'bingo-quiz', v: 1, exportedAt: new Date().toISOString(), sets: portableSets }, null, 2);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([payload], { type: 'application/json;charset=utf-8' }));
     a.download = '빙고퀴즈_문제세트_백업.json';
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-    toast(`📦 저장된 세트 ${sets.length}개를 백업했어요`);
+    toast(`📦 저장된 세트 ${portableSets.length}개를 백업했어요`);
   };
   $('#sets-restore').onclick = () => $('#sets-restore-file').click();
   $('#sets-restore-file').addEventListener('change', e => {

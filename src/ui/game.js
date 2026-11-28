@@ -3,7 +3,7 @@ import { parseQuestions } from '../core/questions.js';
 import { shuffle, getLines, neighbors, emptyStats, boardN, lineOwners, tileCount, bingoCount, score, computeStanding, assignJeopardyPoints } from '../core/engine.js';
 import { load, getSet, addHallOfFameEntry, selectPooledQuestions } from '../utils/storage.js';
 import { AU, saveAudio, volLabel, ac, sfx, bgmStart, bgmStop, setBgmStyle } from '../utils/audio.js';
-import { $, $$, esc, app, actions, applyTheme, applyMotion, applyBigScreen, show, toast, announce, closeModal, confirmModal, saveGame, teamTag, addLog } from './shared.js';
+import { $, $$, esc, app, actions, applyTheme, applyMotion, applyBigScreen, show, toast, announce, openModal, closeModal, confirmModal, saveGame, teamTag, addLog } from './shared.js';
 import { initBoard, render, renderTop, renderBingoLines, closeMoreMenu, toggleFullscreen, openQuickSettings, openTeamManage } from './board.js';
 import { initQuestion, pickTile } from './question.js';
 import { initRewards, scheduleAITurn, showCards, applyTeamEffect, pickTeam, detonateBomb, finishAction } from './rewards.js';
@@ -302,11 +302,12 @@ export function initGame() {
   $('#r-hof-save').onclick = () => {
     const S = app.S;
     if (!S || S.hofSaved) return;
-    const { scores, order } = computeStanding(S);
+    const { scores, order, rank } = computeStanding(S);
     const wIdx = order[0];
     const rIdx = order[1];
     const winTeam = S.teams[wIdx];
     const runTeam = rIdx != null ? S.teams[rIdx] : null;
+    const rRank = rIdx != null ? rank(rIdx) : 0;
     addHallOfFameEntry({
       setName: S.setName,
       playMode: S.settings.playMode,
@@ -314,7 +315,7 @@ export function initGame() {
       winnerName: winTeam.name,
       winnerEmoji: winTeam.emoji,
       winnerScore: scores[wIdx],
-      runnerUp: runTeam ? `2위 ${runTeam.name} (${scores[rIdx]}점)` : ''
+      runnerUp: runTeam ? `${rRank === 1 ? '공동 1위' : `${rRank}위`} ${runTeam.name} (${scores[rIdx]}점)` : ''
     });
     S.hofSaved = true;
     saveGame();

@@ -317,6 +317,7 @@ export function openQuestion(i, stealOpts = null) {
 
   let answered = false;
   let proceeded = false;
+  let liveResultSent = false;
   const revealExplain = () => {
     const ex = $('#q-explain');
     if (ex) ex.classList.remove('hidden');
@@ -327,10 +328,11 @@ export function openQuestion(i, stealOpts = null) {
   const goNextNow = ok => {
     if (proceeded) return;
     proceeded = true;
-    closeModal();
-    if (!ok && actions.broadcastLiveQuestionResult) {
-      actions.broadcastLiveQuestionResult({ qIndex: i, correctAnswer: q.a, ok: false, teamName: team.name });
+    if (!liveResultSent && actions.broadcastLiveQuestionResult) {
+      liveResultSent = true;
+      actions.broadcastLiveQuestionResult({ qIndex: i, correctAnswer: q.a, ok, teamName: team.name });
     }
+    closeModal();
     if (isSteal) {
       if (ok) {
         S.stealReturnTurn = origTurn;
@@ -355,6 +357,7 @@ export function openQuestion(i, stealOpts = null) {
 
     const canSteal = !ok && !isSolo && !isSteal && S.settings.wrongMode === 'keep' && S.settings.stealOnWrong && S.teams.length >= 2;
     if (!canSteal && actions.broadcastLiveQuestionResult) {
+      liveResultSent = true;
       actions.broadcastLiveQuestionResult({ qIndex: i, correctAnswer: q.a, ok, teamName: team.name });
     }
     if (canSteal) {

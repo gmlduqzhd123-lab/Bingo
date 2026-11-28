@@ -1,4 +1,4 @@
-import { formatRichText, isSafeImageUrl, matchShortAnswer } from '../core/questions.js';
+import { formatRichText, isSafeImageUrl, matchShortAnswer, normalizeOX } from '../core/questions.js';
 import { boardN, score } from '../core/engine.js';
 import { makeQRSvg } from '../utils/qr.js';
 import { createLiveChannel, normalizeRoomCode } from '../utils/realtime.js';
@@ -121,7 +121,8 @@ export function refreshLiveHostUI() {
       : '';
     respBox.classList.remove('hidden');
     const q = S?.tiles[liveRoom.qIndex]?.q;
-    if (q && q.opts) {
+    const isChoiceQ = liveRoom.currentQPayload ? !!liveRoom.currentQPayload.isMc : !!(q && q.opts);
+    if (isChoiceQ) {
       const counts = new Map();
       const turnCounts = new Map();
       for (const rec of liveRoom.qAnswers.values()) {
@@ -197,6 +198,12 @@ function startHostLiveRoom() {
         st.lastSeen = Date.now();
         room.students.set(who, st);
         refreshLiveHostUI();
+      } else if (ev === 'student_leave') {
+        room.students.delete(who);
+        room.tileVotes.delete(who);
+        room.qAnswers.delete(who);
+        refreshLiveHostUI();
+        if (S && $('#screen-game').classList.contains('active') && actions.renderBanner) actions.renderBanner();
       } else if (ev === 'sync_req') {
         broadcastLiveState();
         if (room.qIndex >= 0 && room.currentQPayload) room.ch.send('question', room.currentQPayload);
@@ -421,6 +428,7 @@ function renderLiveStudentScreen() {
 
 function leaveStudentLiveRoom() {
   if (app.studentLive) {
+    try { app.studentLive.ch.send('student_leave', { alias: app.studentLive.alias }); } catch {}
     app.studentLive.ch.close();
     app.studentLive = null;
   }
@@ -470,9 +478,13 @@ function joinStudentLiveRoom(code, alias) {
         const answered = !!(sl.pickedAns && String(sl.pickedAns).trim());
         let mineOk = false;
         if (answered) {
-          mineOk = sl.question?.isMc
-            ? sl.pickedAns === pl.correctAnswer
-            : matchShortAnswer(sl.pickedAns, pl.correctAnswer, sl.question?.q || '');
+          if (sl.question?.isMc) {
+            const oxPick = normalizeOX(sl.pickedAns);
+            const oxAns = normalizeOX(pl.correctAnswer);
+            mineOk = oxPick && oxAns ? oxPick === oxAns : sl.pickedAns === pl.correctAnswer;
+          } else {
+            mineOk = matchShortAnswer(sl.pickedAns, pl.correctAnswer, sl.question?.q || '');
+          }
           if (sl.lastScoredQ !== pl.qIndex) {
             sl.lastScoredQ = pl.qIndex;
             sl.total++;

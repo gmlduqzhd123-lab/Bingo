@@ -263,6 +263,16 @@ for (const width of [390, 1280]) {
       await page.waitForTimeout(120);
     }
 
+    // 게임 기록 모달 열기·닫기 점검
+    await page.click('#g-log');
+    await page.waitForTimeout(150);
+    const logOk = await page.evaluate(() => !!(document.getElementById('modal')?.classList.contains('show') && document.querySelector('#modal .log-list')));
+    if (!logOk) problems.push('1280px: 게임 기록 모달이 열리지 않음');
+    else {
+      await page.click('#m-close');
+      await page.waitForTimeout(120);
+    }
+
     await page.click('#board .tile.closed');
     await page.waitForTimeout(150);
     const qState = await page.evaluate(() => ({

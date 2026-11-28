@@ -120,9 +120,28 @@ assert(achs.find(a => a.id === 'bingo3').unlocked);
 assert(achs.find(a => a.id === 'hard_clear').unlocked);
 assert(storage.getStorageUsage().usedBytes > 0);
 
-// 7. Realtime backoff
+// 7. Realtime backoff & OX normalization
 const { getReconnectDelay, normalizeRoomCode } = await import('../src/utils/realtime.js');
 assert.deepEqual([0, 1, 2, 3, 4].map(getReconnectDelay), [1500, 3000, 6000, 10000, 10000]);
 assert.equal(normalizeRoomCode('k4m-8p2'), 'K4M8P2');
+assert.equal(normalizeOX('참'), 'O');
+assert.equal(normalizeOX('O'), normalizeOX('참'));
 
-console.log('단위 테스트 통과: CORE 34종·세트 10종·OX/듣기/차등배점·SRS/스트릭/프로파일·재연결 백오프 정상');
+// 8. Static UI integrity (no native prompt/alert/confirm in src, required modal imports)
+function walkJs(dir) {
+  const out = [];
+  for (const name of fs.readdirSync(dir)) {
+    const p = path.join(dir, name);
+    if (fs.statSync(p).isDirectory()) out.push(...walkJs(p));
+    else if (p.endsWith('.js')) out.push(p);
+  }
+  return out;
+}
+for (const file of walkJs(path.join(root, 'src'))) {
+  const code = fs.readFileSync(file, 'utf8');
+  assert(!/(?<![.\w])(?:window\.)?(?:prompt|alert|confirm)\s*\(/.test(code), `Native dialog found in ${path.relative(root, file)}`);
+}
+const gameJs = fs.readFileSync(path.join(root, 'src/ui/game.js'), 'utf8');
+assert(/import\s*\{[^}]*\bopenModal\b[^}]*\}\s*from\s*['"]\.\/shared\.js['"]/.test(gameJs), 'game.js must import openModal');
+
+console.log('단위 테스트 통과: CORE 34종·세트 10종·OX/듣기/차등배점·SRS/스트릭/프로파일·재연결 백오프·정적 UI 무결성 정상');

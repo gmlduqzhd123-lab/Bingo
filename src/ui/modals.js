@@ -240,19 +240,46 @@ export async function openPublicLibraryModal() {
       drawLib();
       return;
     }
+    const cancelPinBtn = e.target.closest('[data-pincancel]');
+    if (cancelPinBtn) {
+      const form = cancelPinBtn.closest('.lib-pin-form');
+      if (form) form.remove();
+      return;
+    }
     const delBtn = e.target.closest('[data-libdel]');
     if (delBtn) {
       const id = delBtn.dataset.libdel;
-      const pin = window.prompt('등록 시 설정한 삭제 비밀번호(PIN)를 입력하세요:');
-      if (!pin) return;
-      const ok = await deletePublicLibraryItem(id, pin.trim());
-      if (ok) {
-        merged = merged.filter(x => x.id !== id);
-        drawLib();
-        toast('🗑️ 공개 창고에서 삭제했어요');
-      } else {
-        toast('⚠️ 비밀번호가 다르거나 삭제 권한이 없어요');
-      }
+      const card = delBtn.closest('.lib-card');
+      if (!card) return;
+      const existing = card.querySelector('.lib-pin-form');
+      if (existing) { existing.remove(); return; }
+      const form = document.createElement('form');
+      form.className = 'lib-pin-form';
+      form.style.cssText = 'display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap';
+      form.innerHTML = `
+        <input type="password" class="ed-field" style="flex:1;min-width:110px;padding:6px 10px;font-size:13px" maxlength="12" placeholder="삭제 비밀번호(PIN)" autocomplete="off">
+        <button type="submit" class="pbtn sm bad">확인</button>
+        <button type="button" class="pbtn sm white" data-pincancel>취소</button>`;
+      card.appendChild(form);
+      const pinInp = form.querySelector('input');
+      const okBtn = form.querySelector('button[type="submit"]');
+      pinInp.focus();
+      form.onsubmit = async ev => {
+        ev.preventDefault();
+        const pin = pinInp.value.trim();
+        if (!pin) { toast('비밀번호(PIN)를 입력해 주세요'); pinInp.focus(); return; }
+        okBtn.disabled = true;
+        const ok = await deletePublicLibraryItem(id, pin);
+        if (ok) {
+          merged = merged.filter(x => x.id !== id);
+          drawLib();
+          toast('🗑️ 공개 창고에서 삭제했어요');
+        } else {
+          okBtn.disabled = false;
+          toast('⚠️ 비밀번호가 다르거나 삭제 권한이 없어요');
+          pinInp.select();
+        }
+      };
       return;
     }
     const b = e.target.closest('[data-libpick]');
