@@ -236,6 +236,24 @@ export function renderBanner() {
   const b = $('#banner');
   b.style.setProperty('--c', t.color);
   b.classList.toggle('pending', !!S.pending);
+  const mb = $('#solo-mission-bar');
+  if (mb) {
+    if (S.settings.playMode === 'solo' && !S.over && S.teams[0]) {
+      const me = S.teams[0];
+      const cCnt = me.stats?.correct || 0;
+      const bestC = Math.max(me.combo || 0, me.stats?.maxCombo || 0);
+      const bCnt = bingoCount(S, 0);
+      const goals = [
+        { done: cCnt >= 3, label: `🎯 3문제 정답 (${Math.min(3, cCnt)}/3)` },
+        { done: bestC >= 2, label: `🔥 2연속 정답 (${Math.min(2, bestC)}/2)` },
+        { done: bCnt >= 1, label: `🏆 1빙고 달성 (${Math.min(1, bCnt)}/1)` }
+      ];
+      mb.innerHTML = goals.map(g => `<span class="solo-mission-chip${g.done ? ' done' : ''}">${g.done ? '✅ ' : ''}${g.label}</span>`).join('');
+      mb.classList.remove('hidden');
+    } else {
+      mb.classList.add('hidden');
+    }
+  }
   if (S.over) {
     b.innerHTML = '<span>🏁 게임이 끝났어요!</span><button type="button" class="pbtn sm gold" id="go-result">🏆 결과 다시 보기</button>';
     return;

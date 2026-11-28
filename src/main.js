@@ -64,6 +64,16 @@ function refreshTitle() {
     wbBtn.classList.toggle('hidden', wbCnt === 0);
     if (wbCnt > 0) wbBtn.textContent = `🔥 내 약점 문제 복습 (${wbCnt})`;
   }
+  const lrBtn = $('#btn-live-resume');
+  if (lrBtn) {
+    const recent = actions.getRecentLiveRoom ? actions.getRecentLiveRoom() : null;
+    if (recent && recent.code) {
+      lrBtn.textContent = `🔄 최근 실시간 방 ${recent.code} 바로 복귀 (${recent.avatar || '🦊'} ${recent.alias})`;
+      lrBtn.classList.remove('hidden');
+    } else {
+      lrBtn.classList.add('hidden');
+    }
+  }
 }
 actions.refreshTitle = refreshTitle;
 
@@ -72,6 +82,7 @@ $('#btn-new').onclick = () => { sfx('click'); ac(); app.setup.settings.playMode 
 $('#btn-solo').onclick = () => { sfx('click'); ac(); app.setup.settings.playMode = 'solo'; saveSetup(); setAdvOpen(false); renderSetup(); show('setup'); };
 $('#btn-continue').onclick = () => { sfx('click'); resumeGame(); };
 if ($('#btn-weak-bank')) $('#btn-weak-bank').onclick = () => { sfx('click'); openWeakBankModal(); };
+if ($('#btn-live-resume')) $('#btn-live-resume').onclick = () => { sfx('click'); if (actions.resumeRecentLiveRoom) actions.resumeRecentLiveRoom(); };
 $('#btn-code-join').onclick = $('#btn-code-join2').onclick = () => { sfx('click'); openCodeJoinModal(); };
 $('#btn-live-join').onclick = () => { sfx('click'); openLiveJoinModal(); };
 $('#btn-library').onclick = $('#btn-library2').onclick = () => { sfx('click'); openPublicLibraryModal(); };
@@ -208,8 +219,7 @@ async function checkSharedLaunch() {
   const roomParam = normalizeRoomCode(params.get('room') || '');
   if (roomParam) {
     try { history.replaceState(null, '', location.pathname + location.hash); } catch {}
-    openLiveJoinModal();
-    setTimeout(() => { const inp = $('#lj-code'); if (inp) inp.value = roomParam; }, 30);
+    openLiveJoinModal(roomParam);
     return;
   }
 

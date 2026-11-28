@@ -232,7 +232,15 @@ export function openQuestion(i, stealOpts = null) {
   const tilePts = Number(tile.pts) > 0 ? Number(tile.pts) : 0;
 
   if (app.liveRoom && actions.broadcastLiveQuestion) {
-    actions.broadcastLiveQuestion({ qIndex: i, q: q.q, opts, isMc: !!opts, img: q.img || '' });
+    actions.broadcastLiveQuestion({
+      qIndex: i,
+      q: q.q,
+      opts,
+      isMc: !!opts,
+      img: q.img || '',
+      timerSec: S.settings.timer || 0,
+      startedAt: Date.now()
+    });
   }
 
   let bodyOptsHtml = '';

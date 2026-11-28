@@ -74,8 +74,8 @@ for (const width of [390, 1280]) {
 
   await page.click('#btn-live-join');
   await page.waitForTimeout(150);
-  const ljOk = await page.evaluate(() => !!document.getElementById('lj-code'));
-  if (!ljOk) problems.push(`${width}px: 실시간 방 참여 모달이 열리지 않음`);
+  const ljOk = await page.evaluate(() => !!(document.getElementById('lj-code') && document.getElementById('lj-rand') && document.querySelectorAll('[data-ljavatar]').length >= 6));
+  if (!ljOk) problems.push(`${width}px: 실시간 방 참여 모달(코드·랜덤별명·아바타)이 열리지 않음`);
   await page.click('#m-close');
   await page.waitForTimeout(120);
 
@@ -255,7 +255,9 @@ for (const width of [390, 1280]) {
     });
     await page.waitForTimeout(250);
 
-    // 게임 중 빠른 설정 모달 열기·닫기 점검
+    // 게임 중 빠른 설정 모달 열기·닫기 점검 + 1인 복습 미니 미션 바 확인
+    const missionOk = await page.evaluate(() => !document.getElementById('solo-mission-bar')?.classList.contains('hidden') && document.querySelectorAll('#solo-mission-bar .solo-mission-chip').length === 3);
+    if (!missionOk) problems.push('1280px: 1인 복습 미니 미션 바가 표시되지 않음');
     await page.click('#g-settings');
     await page.waitForTimeout(150);
     const qsOk = await page.evaluate(() => !!(document.getElementById('qs-theme') && document.getElementById('qs-bigscreen') && document.getElementById('qs-listen')));

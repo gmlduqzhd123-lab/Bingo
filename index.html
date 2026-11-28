@@ -39,6 +39,7 @@
     <button class="pbtn ok big" id="btn-solo">🤖 1인 플레이 (vs PC)</button>
     <button class="pbtn blue big hidden" id="btn-continue"></button>
     <button class="pbtn pink big hidden" id="btn-weak-bank"></button>
+    <button class="pbtn blue hidden" id="btn-live-resume"></button>
     <div class="title-sub-row">
       <button class="pbtn white" id="btn-code-join">🔑 코드 문제</button>
       <button class="pbtn blue" id="btn-live-join">📡 실시간 방</button>
@@ -320,6 +321,7 @@
     <main class="board-wrap">
       <div class="mob-scores" id="mob-scores" aria-label="팀 점수 요약 (눌러서 관리)"></div>
       <div class="turn-banner" id="banner"></div>
+      <div id="solo-mission-bar" class="solo-mission-bar hidden" aria-label="1인 복습 미니 미션"></div>
       <div class="board-stage" id="board-stage">
         <div class="board" id="board"></div>
         <svg class="bingo-svg" id="bingo-svg" aria-hidden="true"></svg>
@@ -335,6 +337,7 @@
   <div id="res-solo-stats" class="res-solo-stats hidden"></div>
   <div id="res-cloud-status" class="res-solo-stats hidden"></div>
   <div class="podium" id="podium"></div>
+  <div id="res-live-mvp" class="res-live-mvp hidden"></div>
   <div class="res-table-wrap"><table class="res-table" id="res-table"></table></div>
   <div class="start-row res-primary-row">
     <button class="pbtn gold big" id="r-again">🔁 같은 설정으로 다시</button>
@@ -358,14 +361,17 @@
       <span class="live-status" id="ls-status">연결 대기</span>
     </div>
     <div class="solo-stats-bar" id="ls-meta">방 상태를 기다리는 중...</div>
+    <div id="ls-scores-strip" class="ls-scores-strip hidden"></div>
     <div id="ls-team-bar" class="ls-team-bar hidden"></div>
     <div id="ls-stage"></div>
     <div id="ls-react-bar" class="ls-react-bar">
-      <span>응원:</span>
+      <span id="ls-react-label">응원:</span>
       <button type="button" class="pbtn sm white" data-react="👏">👏</button>
       <button type="button" class="pbtn sm white" data-react="🔥">🔥</button>
       <button type="button" class="pbtn sm white" data-react="😮">😮</button>
       <button type="button" class="pbtn sm white" data-react="🎉">🎉</button>
+      <button type="button" class="pbtn sm white" data-react="💪">💪</button>
+      <button type="button" class="pbtn sm white" data-react="😂">😂</button>
     </div>
   </div>
 </section>

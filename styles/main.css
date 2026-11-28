@@ -900,6 +900,55 @@ body[data-theme="chalkboard"] .live-bar-row.top .live-bar-head{color:#fde047}
 body[data-theme="space"] .ls-tbtn:not(.on),
 body[data-theme="chalkboard"] .ls-tbtn:not(.on){background:var(--card-bg);color:var(--tx)}
 
+/* 학생 참여·몰입 7대 기능 스타일 */
+.lj-nick-row{display:flex;gap:8px;align-items:stretch}
+.lj-nick-row input{flex:1;min-width:0}
+.lj-avatar-row{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.lj-avatar-btn{font-size:22px;height:40px;border:2px solid var(--border-soft);border-radius:10px;background:var(--card-bg);display:flex;align-items:center;justify-content:center;padding:0;transition:transform .08s,border-color .12s}
+.lj-avatar-btn:hover{border-color:var(--gold-d);transform:scale(1.06)}
+.lj-avatar-btn.on{background:var(--gold);border-color:var(--ink);box-shadow:0 2px 0 var(--ink)}
+.ls-scores-strip{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.ls-score-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:var(--card-bg);border:2px solid var(--c,#2f7de1);font-size:12.5px;font-weight:800;white-space:nowrap}
+.ls-score-chip.turn{background:#fff3c4;color:#1f160c;box-shadow:0 0 0 2px rgba(255,197,61,.85)}
+.ls-my-turn-banner{text-align:center;font-weight:900;font-size:14.5px;padding:8px 12px;border-radius:12px;background:linear-gradient(90deg,#fef08a,#fed7aa);border:2.5px solid #ea580c;color:#7c2d12;margin-bottom:6px;word-break:keep-all}
+.ls-timer-bar{position:relative;height:26px;background:#ece6d6;border:2.5px solid var(--ink);border-radius:999px;overflow:hidden;margin-bottom:6px}
+.ls-timer-fill{height:100%;width:100%;background:linear-gradient(90deg,#ffb703,#fb5607);transition:width .18s linear}
+.ls-timer-bar.urgent .ls-timer-fill{background:linear-gradient(90deg,#ff5a5f,#d90429)}
+.ls-timer-bar.urgent{animation:urgentPulse .65s infinite}
+#ls-timer-sec{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;color:#1f160c;text-shadow:0 1px 0 rgba(255,255,255,.8)}
+.ls-q-tools{display:flex;gap:6px;justify-content:flex-end;margin-bottom:4px;flex-wrap:wrap}
+.ls-card-vote-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.ls-card-vote-btn{min-height:112px;border:3px solid var(--ink);border-radius:14px;background:repeating-linear-gradient(45deg,#ffc53d 0 12px,#ffb000 12px 24px);color:#1f160c;box-shadow:0 5px 0 var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:900;padding:8px 4px;transition:transform .1s}
+.ls-card-vote-btn span{font-size:40px;line-height:1;color:#fff;text-shadow:3px 0 var(--ink),-3px 0 var(--ink),0 3px var(--ink),0 -3px var(--ink)}
+.ls-card-vote-btn small{font-size:12px;background:#fffaf0;border:2px solid var(--ink);border-radius:999px;padding:1px 8px}
+.ls-card-vote-btn.picked{outline:4px solid #2563eb;outline-offset:2px;transform:translateY(-3px)}
+.card-vote-badge{position:absolute;top:8px;right:8px;background:#16a34a;color:#fff;border:2px solid var(--ink);border-radius:999px;padding:2px 8px;font-size:12px;font-weight:900;box-shadow:0 2px 0 var(--ink);z-index:2}
+.card-vote-bar{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:10px auto 0;padding:8px 12px;border-radius:12px;background:#f0fdf4;border:2px solid #22c55e;color:#14532d;font-size:13.5px;font-weight:800;max-width:96%}
+.ls-final-card{background:var(--card-bg);border:3px solid var(--ink);border-radius:14px;padding:14px;text-align:center;display:flex;flex-direction:column;gap:8px;align-items:center}
+.ls-final-badge{display:inline-block;padding:4px 14px;border-radius:999px;background:var(--gold);color:#1f160c;border:2px solid var(--ink);font-weight:900;font-size:15px}
+.ls-final-title{font-size:19px;font-weight:900}
+.ls-final-stats{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;font-size:14.5px;font-weight:800}
+.ls-mvp-box{width:100%;margin-top:4px;padding:10px;border-radius:10px;background:var(--soft-bg);border:2px dashed var(--gold-d);font-size:13.5px}
+.ls-mvp-list{display:flex;flex-direction:column;gap:4px;margin-top:6px;font-weight:800}
+.res-live-mvp{width:min(780px,94vw);background:var(--panel-bg);border:3px solid var(--panel-border);border-radius:14px;padding:12px 14px;box-shadow:0 5px 0 rgba(0,0,0,.28);text-align:center}
+.mvp-title{font-size:17px;font-weight:900;margin-bottom:8px}
+.mvp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:8px}
+.mvp-card{background:var(--card-bg);border:2.5px solid var(--gold-d);border-radius:12px;padding:9px 10px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.mvp-medal{font-size:24px;line-height:1}
+.mvp-name{font-weight:900;font-size:15px}
+.mvp-meta{font-size:12.5px;font-weight:800;color:var(--muted)}
+.ls-react-bar.muted{opacity:.68}
+.live-react-bubble{display:inline-flex;align-items:center;gap:5px;align-self:flex-end;background:rgba(15,23,42,.88);color:#fff;padding:6px 12px;border-radius:999px;border:2px solid rgba(255,255,255,.35);font-weight:800;font-size:14px;box-shadow:0 6px 16px rgba(0,0,0,.28);animation:floatBubble 2.55s ease-out forwards}
+.live-react-bubble .lrb-emo{font-size:20px;line-height:1}
+@keyframes floatBubble{0%{opacity:0;transform:translate(var(--rx,0px),18px) scale(.75)}16%{opacity:1;transform:translate(var(--rx,0px),0) scale(1.06)}80%{opacity:.95;transform:translate(var(--rx,0px),-62px) scale(1)}100%{opacity:0;transform:translate(var(--rx,0px),-96px) scale(.92)}}
+.solo-mission-bar{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:96vw}
+.solo-mission-chip{font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;background:var(--panel-bg);border:2px solid var(--border-soft);color:var(--tx);white-space:nowrap}
+.solo-mission-chip.done{background:#dcfce7;border-color:#16a34a;color:#14532d}
+body[data-theme="space"] .card-vote-bar,
+body[data-theme="chalkboard"] .card-vote-bar{background:rgba(34,197,94,.18);border-color:#4ade80;color:#dcfce7}
+body[data-theme="space"] .solo-mission-chip.done,
+body[data-theme="chalkboard"] .solo-mission-chip.done{background:rgba(34,197,94,.24);border-color:#4ade80;color:#dcfce7}
+
 /* 애니메이션 줄이기 */
 body.reduce-motion .rk.first .e,
 body.reduce-motion .title-blocks .tile,

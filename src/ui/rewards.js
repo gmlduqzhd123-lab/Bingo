@@ -23,6 +23,27 @@ import {
   addLog
 } from './shared.js';
 
+const AI_PERSONAS = {
+  easy: {
+    badge: '🌱 새싹봇',
+    think: ['음… 이거 수업 시간에 배운 것 같은데!', '잠깐만요, 손가락으로 세어 볼게요…', '어라, 둘 중에 뭐였지?'],
+    right: ['야호! 맞혔다! 🎉', '헤헤, 이건 자신 있었어요!', '새싹봇도 할 수 있다구요!'],
+    wrong: ['앗, 아깝다! 다음엔 꼭 맞힐래요 😅', '으악! 헷갈렸어요!', '좋은 힌트 감사합니다…']
+  },
+  normal: {
+    badge: '⚡ 척척봇',
+    think: ['데이터를 빠르게 검색하는 중…', '좋아, 감이 왔어! 고르는 중…', '빙고 한 줄 가 볼까?'],
+    right: ['척척! 정답입니다 ⚡', '계획대로 깔끔하게 차지했어요!', '실력이 점점 올라가고 있어요!'],
+    wrong: ['어? 계산이 살짝 빗나갔네!', '이번 문제는 만만치 않네요 😅', '다음 턴에 만회하겠어요!']
+  },
+  hard: {
+    badge: '🔥 알파봇',
+    think: ['최적의 정답을 분석 중입니다…', '흥미로운 문제군요. 곧 답을 내죠.', '이 칸은 제가 가져가겠습니다!'],
+    right: ['완벽합니다! 빈틈없는 정답 🔥', '이 정도 난이도는 가볍죠!', '빙고가 눈앞에 보입니다!'],
+    wrong: ['크헉! 의외의 복병이군요!', '잠깐 방심했습니다… 대단한 문제네요!', '다음엔 절대 실수하지 않겠어요!']
+  }
+};
+
 export function scheduleAITurn() {
   const sid = app.gameSession;
   const delay = app.S?.settings?.aiFast ? 90 : (isReducedMotion() ? 120 : 260);
@@ -70,23 +91,26 @@ async function runAIQuestion(i, sid) {
   const isOX = isOXQuestion(q);
   const opts = isOX ? ['O', 'X'] : (q.opts ? shuffle([...q.opts]) : null);
   const longCls = q.q.length > 65 ? ' long' : '';
+  const lvlKey = team.aiLevel || 'normal';
+  const persona = AI_PERSONAS[lvlKey] || AI_PERSONAS.normal;
   const box = openModal(`
     <div class="q-head" style="--c:${team.color}">
-      <span>🤖 PC 도전! (${(AI_CONF[team.aiLevel || 'normal'] || AI_CONF.normal).label})</span>
+      <span>${persona.badge} 도전! (${(AI_CONF[lvlKey] || AI_CONF.normal).label})</span>
       <div class="q-head-r"><span class="q-no">${i + 1}번 문제${tile.fails ? ` · ${tile.fails}번 틀린 문제` : ''}</span></div>
     </div>
     <div class="q-text${longCls}">${formatRichText(q.q)}</div>
     ${opts ? `<div class="q-opts">${opts.map((o, k) => `<button class="q-opt" data-k="${k}" disabled><b>${isOX ? (o === 'O' ? '⭕' : '❌') : '①②③④⑤⑥'[k]}</b>${formatRichText(o)}</button>`).join('')}</div>`
       : `<div class="q-answer" id="q-answer">정답: <b>${formatRichText(q.a)}</b></div>`}
-    <div class="q-msg" id="q-msg">🤖 생각하는 중...</div>
+    <div class="q-msg" id="q-msg">💬 “${esc(pick(persona.think))}”</div>
     <div class="q-actions"><button type="button" class="pbtn sm white" id="ai-skip">⏩ 빠르게<kbd class="kh">Space</kbd></button></div>`, '', 'ai-question');
   box.style.setProperty('--qscale', app.qScale);
   $('#ai-skip').onclick = skipAIWait;
   await aiWait(650, 220);
   await waitConfirmClear(sid);
   if (!isAISessionAlive(sid)) return;
-  const conf = AI_CONF[team.aiLevel || 'normal'] || AI_CONF.normal;
+  const conf = AI_CONF[lvlKey] || AI_CONF.normal;
   const ok = Math.random() < conf.acc;
+  const reactLine = pick(ok ? persona.right : persona.wrong);
   if (opts) {
     const targetAns = isOX ? normalizeOX(q.a) : q.a;
     const rightIdx = opts.findIndex(o => (isOX ? normalizeOX(o) : o) === targetAns);
@@ -98,10 +122,10 @@ async function runAIQuestion(i, sid) {
       const rightBtn = box.querySelector(`.q-opt[data-k="${rightIdx}"]`);
       if (rightBtn) rightBtn.classList.add('right');
     }
-    $('#q-msg').textContent = ok ? '⭕ PC 정답!' : '❌ PC 오답!';
+    $('#q-msg').textContent = ok ? `⭕ ${persona.badge}: “${reactLine}”` : `❌ ${persona.badge}: “${reactLine}”`;
   } else {
     if (ok || S.settings.wrongMode === 'reveal') $('#q-answer').classList.add('show');
-    $('#q-msg').textContent = ok ? `⭕ PC 정답! (${q.a})` : '❌ PC 오답!';
+    $('#q-msg').textContent = ok ? `⭕ ${persona.badge}: “${reactLine}” (${q.a})` : `❌ ${persona.badge}: “${reactLine}”`;
   }
   sfx(ok ? 'correct' : 'wrong');
   await aiWait(800, 280);
@@ -243,10 +267,31 @@ export function showCards() {
   saveGame();
   const cards = drawCards(3);
   const isAI = !!(S.teams[S.turn] && S.teams[S.turn].isAI);
+  const hasLiveVote = !isAI && !!app.liveRoom && !!actions.broadcastLiveCardVoteStart;
   const box = openModal(`
     <div class="cards-title">${isAI ? '🤖 PC가 카드를 고르고 있어요...' : `${teamTag(S.turn)} 정답 보상! 카드를 한 장 고르세요`}</div>
-    <div class="cards">${cards.map((c, k) => `<button class="card" data-k="${k}" aria-label="${k + 1}번 카드"><div class="card-inner"><div class="card-back"><span class="cnum">${k + 1}</span><small class="cq">?</small></div>${cardFront(c)}</div></button>`).join('')}</div>
-    <div class="cards-foot" id="cards-foot">${isAI ? '<button type="button" class="pbtn sm white" id="ai-skip">⏩ 빠르게<kbd class="kh">Space</kbd></button>' : ''}</div>`, 'wide', 'cards');
+    <div id="card-vote-bar" class="card-vote-bar ${hasLiveVote ? '' : 'hidden'}"></div>
+    <div class="cards">${cards.map((c, k) => `<button class="card" data-k="${k}" aria-label="${k + 1}번 카드"><div class="card-inner"><div class="card-back"><span class="card-vote-badge hidden" data-cv="${k}"></span><span class="cnum">${k + 1}</span><small class="cq">?</small></div>${cardFront(c)}</div></button>`).join('')}</div>
+    <div class="cards-foot" id="cards-foot">${isAI ? '<button type="button" class="pbtn sm white" id="ai-skip">⏩ 빠르게<kbd class="kh">Space</kbd></button>' : ''}</div>`, 'wide', 'cards', () => {
+      if (actions.broadcastLiveCardVoteEnd) actions.broadcastLiveCardVoteEnd();
+    });
+  if (hasLiveVote) {
+    actions.broadcastLiveCardVoteStart({
+      teamIdx: S.turn,
+      teamName: S.teams[S.turn].name,
+      teamEmoji: S.teams[S.turn].emoji,
+      count: cards.length
+    });
+    const cvBar = $('#card-vote-bar');
+    if (cvBar) {
+      cvBar.addEventListener('click', e => {
+        const ab = e.target.closest('[data-apply-card]');
+        if (!ab) return;
+        const targetCard = box.querySelector(`.card[data-k="${+ab.dataset.applyCard}"]`);
+        if (targetCard && !targetCard.disabled) targetCard.click();
+      });
+    }
+  }
   if (isAI) {
     const sid = app.gameSession;
     box.querySelectorAll('.card').forEach(x => { x.disabled = true; });
@@ -277,6 +322,8 @@ export function showCards() {
   box.querySelectorAll('.card').forEach(b => b.onclick = () => {
     if (chosen) return;
     chosen = true;
+    if (actions.broadcastLiveCardVoteEnd) actions.broadcastLiveCardVoteEnd();
+    if ($('#card-vote-bar')) $('#card-vote-bar').classList.add('hidden');
     const sid = app.gameSession;
     const c = cards[+b.dataset.k];
     b.classList.add('flipped', 'chosen');

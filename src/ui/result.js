@@ -114,6 +114,23 @@ export function showResult() {
     return `<div class="pod"><div class="medal">${M[r] || '🎖️'}</div><div class="e">${t.emoji}</div><div class="award">${awards[k]}</div>
       <div class="bar" style="--c:${t.color};--d:${t.dark};height:${H[r] || 70}px"><span class="n">${esc(t.name)}</span><span class="s">${scores[k]}</span><span>${r}위</span></div></div>`;
   }).join('');
+  const mvpEl = $('#res-live-mvp');
+  if (mvpEl) {
+    const mvps = actions.getLiveMvpList ? actions.getLiveMvpList(3) : [];
+    if (mvps.length) {
+      mvpEl.innerHTML = `
+        <div class="mvp-title">🏅 오늘의 실시간 퀴즈왕 TOP ${mvps.length}</div>
+        <div class="mvp-cards">${mvps.map((m, idx) => `
+          <div class="mvp-card">
+            <span class="mvp-medal">${['🥇', '🥈', '🥉'][idx] || '🎖️'}</span>
+            <div class="mvp-name">${esc(m.avatar)} ${esc(m.alias)}</div>
+            <div class="mvp-meta">⭕ ${m.correct}/${m.total}정답${m.maxStreak >= 2 ? ` · 🔥${m.maxStreak}연속` : ''}</div>
+          </div>`).join('')}</div>`;
+      mvpEl.classList.remove('hidden');
+    } else {
+      mvpEl.classList.add('hidden');
+    }
+  }
   $('#res-table').innerHTML = '<tr><th>팀</th><th>순위</th><th>칸</th><th>빙고</th><th>보너스</th><th>총점</th><th>칭찬 배지</th></tr>' +
     order.map(k => {
       const t = S.teams[k];
