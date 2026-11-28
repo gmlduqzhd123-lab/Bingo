@@ -197,6 +197,15 @@ export function renderSetup() {
   else html += `<br>딱 ${total}칸에 맞아요! 👍`;
   info.innerHTML = html;
 
+  const curSet = getSet(st.setId);
+  const qSumEl = $('#setup-quick-summary');
+  if (qSumEl) {
+    const modeTxt = isSolo
+      ? `🤖 1인 vs PC (${st.aiLevel === 'hard' ? '어려움' : st.aiLevel === 'easy' ? '쉬움' : '보통'})`
+      : `👥 ${st.teamCount}팀`;
+    qSumEl.innerHTML = `<b>${modeTxt} · ${nSide}×${nSide}</b> <span>${esc(curSet.name)} (${p.length}문제)</span>`;
+  }
+
   const wbBtn = $('#btn-weak-bank2');
   if (wbBtn) {
     const wbCnt = loadWrongBank().length;

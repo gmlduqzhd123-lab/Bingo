@@ -122,9 +122,15 @@ export function refreshLiveHostUI() {
     respBox.classList.remove('hidden');
     const q = S?.tiles[liveRoom.qIndex]?.q;
     const isChoiceQ = liveRoom.currentQPayload ? !!liveRoom.currentQPayload.isMc : !!(q && q.opts);
+    const totalStudents = liveRoom.students.size;
+    const countText = totalStudents ? `${total}/${totalStudents}명` : `${total}명`;
     if (isChoiceQ) {
       const counts = new Map();
       const turnCounts = new Map();
+      const baseOpts = (liveRoom.currentQPayload && Array.isArray(liveRoom.currentQPayload.opts))
+        ? liveRoom.currentQPayload.opts
+        : (q && Array.isArray(q.opts) ? q.opts : []);
+      baseOpts.forEach(o => counts.set(o, 0));
       for (const rec of liveRoom.qAnswers.values()) {
         counts.set(rec.answer, (counts.get(rec.answer) || 0) + 1);
         if (S && rec.teamIdx === S.turn) turnCounts.set(rec.answer, (turnCounts.get(rec.answer) || 0) + 1);
@@ -132,14 +138,24 @@ export function refreshLiveHostUI() {
       const turnTotal = [...turnCounts.values()].reduce((a, b) => a + b, 0);
       const topTurn = [...turnCounts.entries()].sort((a, b) => b[1] - a[1])[0];
       const turnTeam = S && S.teams[S.turn];
+      const barsHtml = [...counts.entries()].map(([k, v]) => {
+        const pct = total ? Math.round((v * 100) / total) : 0;
+        const isTop = topTurn && topTurn[0] === k && v > 0;
+        return `<div class="live-bar-row${isTop ? ' top' : ''}">
+          <div class="live-bar-head"><span>${esc(k)}</span><span><b>${v}명</b> (${pct}%)</span></div>
+          <div class="live-bar-track"><div class="live-bar-fill" style="width:${pct}%"></div></div>
+        </div>`;
+      }).join('');
       respBox.innerHTML = `${buzzHtml}
-        <b>📡 학생 실시간 응답 (${total}명${turnTotal && turnTeam ? ` · ${turnTeam.emoji} ${esc(turnTeam.name)} ${turnTotal}명` : ''})</b>
-        <div class="live-resp-bar">${[...counts.entries()].map(([k, v]) => `<span class="live-resp-pill">${esc(k)}: ${v}명</span>`).join('') || '<span>응답을 기다리는 중...</span>'}
-        ${topTurn ? `<button type="button" class="pbtn sm gold" data-live-apply-opt="${esc(topTurn[0])}">✅ ${esc(turnTeam?.name || '현재팀')} 1위 적용 (${esc(topTurn[0])})</button>` : ''}</div>`;
+        <div class="live-resp-top">
+          <b>📡 학생 실시간 응답 (${countText}${turnTotal && turnTeam ? ` · ${turnTeam.emoji} ${esc(turnTeam.name)} ${turnTotal}명` : ''})</b>
+          ${topTurn ? `<button type="button" class="pbtn sm gold" data-live-apply-opt="${esc(topTurn[0])}">✅ ${esc(turnTeam?.name || '현재팀')} 1위 적용 (${esc(topTurn[0])})</button>` : ''}
+        </div>
+        <div class="live-bar-list">${barsHtml || '<span class="hint">응답을 기다리는 중...</span>'}</div>`;
     } else {
       const list = [...liveRoom.qAnswers.entries()].slice(-5);
       respBox.innerHTML = `${buzzHtml}
-        <b>📡 학생 실시간 답안 (${total}명)</b>
+        <b>📡 학생 실시간 답안 (${countText})</b>
         <div class="live-resp-bar">${list.map(([stu, rec]) => `<span class="live-resp-pill">${esc(stu)}: ${esc(rec.answer)}</span>`).join('') || '<span>답안을 기다리는 중...</span>'}</div>`;
     }
   }
@@ -327,7 +343,8 @@ function renderLiveStudentScreen() {
   if (teamBar) {
     if (rs.playMode !== 'solo' && Array.isArray(rs.teams) && rs.teams.length > 1) {
       teamBar.classList.remove('hidden');
-      teamBar.innerHTML = '<span>내 팀:</span>' + rs.teams.map((t, k) => `<button type="button" class="ls-tbtn ${sl.teamIdx === k ? 'on' : ''}" data-lsteam="${k}" style="--c:${esc(t.color || '#2f7de1')}">${esc(t.emoji)} ${esc(t.name)}</button>`).join('');
+      teamBar.classList.toggle('need-team', sl.teamIdx < 0);
+      teamBar.innerHTML = `<span>${sl.teamIdx < 0 ? '👆 내 팀 선택:' : '내 팀:'}</span>` + rs.teams.map((t, k) => `<button type="button" class="ls-tbtn ${sl.teamIdx === k ? 'on' : ''}" data-lsteam="${k}" style="--c:${esc(t.color || '#2f7de1')}">${esc(t.emoji)} ${esc(t.name)}</button>`).join('');
       teamBar.querySelectorAll('[data-lsteam]').forEach(b => b.onclick = () => {
         sl.teamIdx = +b.dataset.lsteam;
         sl.ch.send('team_pick', { alias: sl.alias, teamIdx: sl.teamIdx });
@@ -336,6 +353,7 @@ function renderLiveStudentScreen() {
       });
     } else {
       teamBar.classList.add('hidden');
+      teamBar.classList.remove('need-team');
     }
   }
 
@@ -352,22 +370,40 @@ function renderLiveStudentScreen() {
       ? `<button type="button" class="ls-buzz-btn" id="ls-buzz-btn" ${sl.buzzedQ === q.qIndex || qRes ? 'disabled' : ''}>${sl.buzzedQ === q.qIndex ? '🔔 버저 누름 완료!' : '🔔 선착순 도전 버저!'}</button>`
       : '';
     if (q.isMc && Array.isArray(q.opts)) {
+      const isOxQ = q.opts.length === 2 && q.opts.every(o => !!normalizeOX(o));
+      const oxAns = qRes ? normalizeOX(qRes.correctAnswer) : '';
+      const oxPick = normalizeOX(sl.pickedAns);
+      const optsHtml = isOxQ
+        ? `<div class="q-ox-grid">
+            ${q.opts.map(o => {
+              const ox = normalizeOX(o);
+              let cls = `q-ox-btn ${ox === 'O' ? 'ox-o' : 'ox-x'}`;
+              if (sl.pickedAns === o || (oxPick && oxPick === ox)) cls += ' picked';
+              if (qRes) {
+                if (oxAns && ox === oxAns) cls += ' right';
+                else if (oxPick === ox) cls += ' wrong';
+              }
+              return `<button type="button" class="${cls}" data-lopt="${esc(o)}" ${qRes ? 'disabled' : ''}>${ox === 'O' ? '⭕' : '❌'}<small>${ox === 'O' ? '그렇다 (O)' : '아니다 (X)'}</small></button>`;
+            }).join('')}
+          </div>`
+        : `<div style="display:flex;flex-direction:column;gap:8px">
+            ${q.opts.map((o, k) => {
+              let cls = sl.pickedAns === o ? 'picked' : '';
+              if (qRes) {
+                if (o === qRes.correctAnswer) cls += ' right';
+                else if (sl.pickedAns === o) cls += ' wrong';
+              }
+              return `<button type="button" class="live-opt-btn ${cls}" data-lopt="${esc(o)}" ${qRes ? 'disabled' : ''}><b>${'①②③④⑤⑥'[k]}</b> ${formatRichText(o)}</button>`;
+            }).join('')}
+          </div>`;
       stageEl.innerHTML = `
         ${buzzHtml}
         ${imgHtml}
         <div class="q-text" style="font-size:20px;padding:8px 4px 12px">${formatRichText(q.q)}</div>
-        <div style="display:flex;flex-direction:column;gap:8px">
-          ${q.opts.map((o, k) => {
-            let cls = sl.pickedAns === o ? 'picked' : '';
-            if (qRes) {
-              if (o === qRes.correctAnswer) cls += ' right';
-              else if (sl.pickedAns === o) cls += ' wrong';
-            }
-            return `<button type="button" class="live-opt-btn ${cls}" data-lopt="${esc(o)}" ${qRes ? 'disabled' : ''}><b>${'①②③④⑤⑥'[k]}</b> ${formatRichText(o)}</button>`;
-          }).join('')}
-        </div>
+        ${optsHtml}
         ${qRes ? liveResultBannerHtml(qRes)
-          : `<p class="hint" style="text-align:center">${sl.pickedAns ? `✅ “${esc(sl.pickedAns)}” 전송 완료!` : '정답이라고 생각하는 보기를 눌러 보세요'}</p>`}`;
+          : (sl.pickedAns ? `<div class="ls-submitted-pill">✅ “${esc(sl.pickedAns)}” 답안 제출 완료 · 마감 전 변경 가능</div>`
+            : '<p class="hint" style="text-align:center">정답이라고 생각하는 보기를 눌러 보세요</p>')}`;
       stageEl.querySelectorAll('[data-lopt]').forEach(b => b.onclick = () => {
         if (qRes) return;
         sl.pickedAns = b.dataset.lopt;

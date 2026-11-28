@@ -763,6 +763,29 @@ export function initEditor() {
 
   $('#ed-name').addEventListener('input', refreshDirty);
   $('#ed-text').addEventListener('input', updateEdStatus);
+  if ($('.ed-quick-bar')) {
+    $('.ed-quick-bar').addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const ta = $('#ed-text');
+      if (!ta) return;
+      const start = ta.selectionStart ?? ta.value.length;
+      const end = ta.selectionEnd ?? ta.value.length;
+      if (btn.dataset.edwrap) {
+        const mark = btn.dataset.edwrap;
+        const selected = ta.value.slice(start, end) || '핵심어';
+        const inserted = `${mark}${selected}${mark}`;
+        ta.setRangeText(inserted, start, end, 'select');
+        ta.focus();
+      } else if (btn.dataset.edins) {
+        const ins = btn.dataset.edins;
+        ta.setRangeText(ins, start, end, 'end');
+        ta.focus();
+      }
+      sfx('click');
+      updateEdStatus();
+    });
+  }
   $('#ed-save').onclick = () => saveEditor();
   $('#ed-use').onclick = () => {
     const id = saveEditor();
