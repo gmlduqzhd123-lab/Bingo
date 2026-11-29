@@ -12,7 +12,8 @@ import {
   loadWrongBank,
   loadClassProfiles,
   saveClassProfile,
-  deleteClassProfile
+  deleteClassProfile,
+  loadProfileCosmetic
 } from '../utils/storage.js';
 import { sfx, setBgmStyle } from '../utils/audio.js';
 import {
@@ -25,6 +26,8 @@ import {
   applyTheme,
   applyMotion,
   applyBigScreen,
+  applyColorblind,
+  applyLang,
   toast,
   soloStatsHTML,
   openModal,
@@ -145,35 +148,45 @@ export function renderSetup() {
   applyTheme(st.theme);
   applyMotion(st.reduceMotion);
   applyBigScreen(st.bigScreen);
+  applyColorblind(st.colorblind);
+  applyLang(st.lang);
   renderPresets();
   const isSolo = st.playMode === 'solo';
+  const isCoop = st.playMode === 'coop';
   $('#play-mode').innerHTML = [
     { id: 'solo', label: '🤖 혼자 하기 (vs PC)' },
+    { id: 'coop', label: '🐉 협동 보스전' },
     { id: 'team2', label: '👥 2팀' },
     { id: 'team3', label: '👥 3팀' },
     { id: 'team4', label: '👥 4팀' },
     { id: 'team5', label: '👥 5팀' },
     { id: 'team6', label: '👥 6팀' }
   ].map(m => {
-    const on = m.id === 'solo' ? isSolo : (!isSolo && st.teamCount === +m.id.slice(4));
+    const on = m.id === 'solo' ? isSolo : (m.id === 'coop' ? isCoop : (!isSolo && !isCoop && st.teamCount === +m.id.slice(4)));
     return `<button type="button" data-mode="${m.id}" class="${on ? 'on' : ''}">${m.label}</button>`;
   }).join('');
   $('#screen-setup').classList.toggle('solo-friendly', isSolo);
-  $('#solo-box').classList.toggle('hidden', !isSolo);
-  $('#team-box').classList.toggle('hidden', isSolo);
-  if (isSolo) {
+  $('#solo-box').classList.toggle('hidden', !(isSolo || isCoop));
+  $('#team-box').classList.toggle('hidden', isSolo || isCoop);
+  if (isSolo || isCoop) {
+    const qRow = $('.solo-quick-row');
+    if (qRow) qRow.classList.toggle('hidden', !isSolo);
     $('#ai-level').innerHTML = [
-      { id: 'easy', label: '🌱 쉬움' },
-      { id: 'normal', label: '⚡ 보통' },
-      { id: 'hard', label: '🔥 어려움' }
+      { id: 'easy', label: isCoop ? '🐲 아기 보스 (HP 100)' : '🌱 쉬움' },
+      { id: 'normal', label: isCoop ? '🐉 일반 보스 (HP 160)' : '⚡ 보통' },
+      { id: 'hard', label: isCoop ? '🔥 황금 보스 (HP 220)' : '🔥 어려움' }
     ].map(l => `<button type="button" data-ailevel="${l.id}" class="${st.aiLevel === l.id ? 'on' : ''}">${l.label}</button>`).join('');
+    const cos = loadProfileCosmetic();
+    const displayName = isCoop && setup.solo.name === '나' ? '우리 반' : setup.solo.name;
     $('#solo-row').innerHTML = `
-      <div class="team-row" style="--c:${TEAM_PRESETS[0].color}">
-        <button type="button" class="emo" data-emo="solo" title="캐릭터 고르기">${setup.solo.emoji || '🦊'}</button>
-        <input data-soloname maxlength="8" value="${esc(setup.solo.name)}" placeholder="나">
-        <span class="vs-pc-pill">VS 🤖 PC</span>
+      <div class="team-row frame-${esc(cos.frame || 'default')}" style="--c:${TEAM_PRESETS[0].color}">
+        <button type="button" class="emo" data-emo="solo" title="캐릭터 고르기">${setup.solo.emoji || (isCoop ? '🏫' : '🦊')}</button>
+        <input data-soloname maxlength="8" value="${esc(displayName)}" placeholder="${isCoop ? '우리 반' : '나'}">
+        <span class="vs-pc-pill">${isCoop ? 'VS 🐉 보스' : `VS 🤖 PC`}</span>
       </div>`;
-    $('#solo-stats-bar').innerHTML = soloStatsHTML(loadSoloStats(), true) + '<button type="button" class="stats-reset-btn" data-open-report>📈 리포트</button>';
+    $('#solo-stats-bar').innerHTML = (isCoop
+      ? '<span>🤝 반 전체가 한 팀! 문제를 맞히고 빙고를 완성해 보스 HP를 0으로 만들어요!</span>'
+      : `<span class="cos-title-pill">${esc(cos.title || '🌱 퀴즈 새싹')}</span>` + soloStatsHTML(loadSoloStats(), true)) + '<button type="button" class="stats-reset-btn" data-open-report>📈 공부 기록·꾸미기</button>';
   } else {
     renderClassProfiles();
     $('#team-rows').innerHTML = setup.teams.slice(0, st.teamCount).map((t, k) => `
@@ -202,9 +215,10 @@ export function renderSetup() {
   const qSumEl = $('#setup-quick-summary');
   if (qSumEl) {
     const modeTxt = isSolo
-      ? `🤖 1인 vs PC (${st.aiLevel === 'hard' ? '어려움' : st.aiLevel === 'easy' ? '쉬움' : '보통'})`
-      : `👥 ${st.teamCount}팀`;
-    qSumEl.innerHTML = `<b>${modeTxt} · ${nSide}×${nSide}</b> <span>${esc(curSet.name)} (${p.length}문제)</span>`;
+      ? `🤖 혼자 하기 (${st.aiLevel === 'hard' ? '어려움' : st.aiLevel === 'easy' ? '쉬움' : '보통'})`
+      : (isCoop ? `🐉 협동 보스전 (${st.aiLevel === 'hard' ? '황금' : st.aiLevel === 'easy' ? '아기' : '일반'})` : `👥 ${st.teamCount}팀`);
+    const extraTag = `${st.gameTimeLimit ? ` · ⚡${Math.round(st.gameTimeLimit / 60)}분` : ''}${st.answerMode === 'force_sa' ? ' · 주관식' : ''}`;
+    qSumEl.innerHTML = `<b>${modeTxt} · ${nSide}×${nSide}${extraTag}</b> <span>${esc(curSet.name)} (${p.length}문제)</span>`;
   }
 
   const wbBtn = $('#btn-weak-bank2');
@@ -313,6 +327,15 @@ export function initSetup() {
 
   $('#btn-adv').onclick = () => { sfx('click'); setAdvOpen($('#adv-panel').classList.contains('hidden')); };
   $('#btn-rw-custom').onclick = () => { sfx('click'); openRewardCustomizerModal(); };
+  if ($('#btn-flashcards')) {
+    $('#btn-flashcards').onclick = () => {
+      sfx('click');
+      const curSet = getSet(app.setup.settings.setId);
+      const qs = parseQuestions(curSet.text).list;
+      if (!qs.length) { toast('예습할 문제가 없어요'); return; }
+      if (actions.openFlashcardModal) actions.openFlashcardModal({ title: curSet.name, questions: qs });
+    };
+  }
   if ($('#btn-weak-bank2')) {
     $('#btn-weak-bank2').onclick = () => { sfx('click'); if (actions.openWeakBankModal) actions.openWeakBankModal(); };
   }
@@ -434,6 +457,7 @@ export function initSetup() {
     sfx('click');
     const m = b.dataset.mode;
     if (m === 'solo') app.setup.settings.playMode = 'solo';
+    else if (m === 'coop') app.setup.settings.playMode = 'coop';
     else { app.setup.settings.playMode = 'team'; app.setup.settings.teamCount = +m.slice(4); }
     saveSetup();
     closeEmoPicker();

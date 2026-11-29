@@ -1,5 +1,6 @@
 import { REWARDS, COMMUNITY_STARTER_SETS } from '../data/sets.js';
-import { parseQuestions, serializeQuestions, formatRichText } from '../core/questions.js';
+import { parseQuestions, serializeQuestions, formatRichText, getSpeechSpec } from '../core/questions.js';
+import { shuffle } from '../core/engine.js';
 import {
   savedSets,
   store,
@@ -7,6 +8,7 @@ import {
   loadHallOfFame,
   clearHallOfFame,
   loadWrongBank,
+  recordWrongQuestion,
   removeWrongQuestion,
   clearWrongBank,
   isWeakDue,
@@ -14,6 +16,10 @@ import {
   loadLearningLog,
   computeStudyStreak,
   computeAchievements,
+  getDailyQuestList,
+  computeProfileCosmetics,
+  loadProfileCosmetic,
+  saveProfileCosmetic,
   loadLibLiked,
   toggleLibLiked,
   loadLibReported,
@@ -27,7 +33,7 @@ import {
   interactPublicLibrary,
   deletePublicLibraryItem
 } from '../utils/cloud.js';
-import { sfx, ac } from '../utils/audio.js';
+import { sfx, ac, speakText, stopSpeak, isTtsSupported } from '../utils/audio.js';
 import { printQuestionSheet } from './print.js';
 import {
   $,
@@ -513,38 +519,147 @@ export function openWeakBankModal() {
   draw();
 }
 
-export function openLearningReportModal() {
-  const st = loadSoloStats();
-  const log = loadLearningLog();
-  const streak = computeStudyStreak(log.days);
-  const totalSolved = (log.totalCorrect || 0) + (log.totalWrong || 0);
-  const acc = totalSolved ? Math.round((log.totalCorrect * 100) / totalSolved) : 0;
-  const subjs = Object.entries(log.subjects || {});
-  const badges = computeAchievements(st, log);
-  const unlockedCount = badges.filter(b => b.unlocked).length;
+export function openFlashcardModal({ title = '1분 플래시카드', questions = [] } = {}) {
+  const list = Array.isArray(questions) ? questions.filter(q => q && q.q && q.a) : [];
+  if (!list.length) { toast('예습할 문제가 없어요'); return; }
+  let deck = [...list];
+  let idx = 0;
+  let flipped = false;
+  let known = 0;
 
-  openModal(`
-    <p class="m-title">📈 나의 학습 리포트 & 배지 도감</p>
-    <p class="m-desc">꾸준히 퀴즈를 풀며 연속 학습일과 도전과제 배지를 모아 보세요!</p>
-    <div class="rep-grid">
-      <div class="dash-stat"><b>🔥 ${streak}일</b><small>연속 학습</small></div>
-      <div class="dash-stat"><b>${log.gamesPlayed}판</b><small>총 완료 게임</small></div>
-      <div class="dash-stat"><b>${totalSolved}문제</b><small>누적 풀이</small></div>
-      <div class="dash-stat"><b>${acc}%</b><small>누적 정답률</small></div>
-    </div>
-    <h4 style="margin:12px 0 6px">📚 과목별 정답률</h4>
-    ${subjs.length ? `<div class="dash-missed">${subjs.map(([name, s]) => {
-      const tot = (s.correct || 0) + (s.wrong || 0);
-      const p = tot ? Math.round((s.correct * 100) / tot) : 0;
-      return `<div class="dash-missed-row"><div style="font-weight:800;font-size:13.5px">${esc(name)} · ${p}% (${s.correct}/${tot}문제 · ${s.games}판)</div><div class="dash-bar-track"><div class="dash-bar-fill" style="width:${Math.max(6, p)}%;background:linear-gradient(90deg,#22c55e,#16a34a)"></div></div></div>`;
-    }).join('')}</div>`
-    : '<div class="hint">게임을 한 판 이상 끝내면 과목별 정답률이 자동으로 기록돼요.</div>'}
-    <h4 style="margin:14px 0 6px">🏅 도전과제 배지 (${unlockedCount} / ${badges.length})</h4>
-    <div class="badge-grid" id="rep-badges">
-      ${badges.map(b => `<div class="ach-card ${b.unlocked ? 'on' : ''}"><div class="ai">${b.icon}</div><b>${esc(b.name)}</b><small>${esc(b.desc)}</small></div>`).join('')}
-    </div>
-    <div class="m-actions"><button type="button" class="pbtn gold" id="m-close">닫기</button></div>`, 'wide', 'info');
-  $('#m-close').onclick = closeModal;
+  const draw = () => {
+    const item = deck[idx];
+    const ttsBtn = isTtsSupported() ? '<button type="button" class="pbtn sm white" id="fc-tts">🔊 읽기</button>' : '';
+    openModal(`
+      <p class="m-title">🃏 1분 플래시카드 예습</p>
+      <p class="m-desc">${esc(title)} · <b>${idx + 1} / ${deck.length}</b>${known ? ` · ✅ 알아요 ${known}개` : ''}</p>
+      <div class="fc-stage">
+        <button type="button" class="fc-card${flipped ? ' flipped' : ''}" id="fc-card" aria-label="눌러서 정답 뒤집기">
+          <div class="fc-inner">
+            <div class="fc-face fc-front">
+              <span class="fc-tag">문제 · 눌러서 정답 확인</span>
+              ${renderImgTag(item.img, 'q-img', '문제 그림', 'max-height:140px')}
+              <div class="fc-q">${formatRichText(item.q)}</div>
+            </div>
+            <div class="fc-face fc-back">
+              <span class="fc-tag ok">정답 &amp; 해설</span>
+              <div class="fc-a">${formatRichText(item.a)}</div>
+              ${item.explain ? `<div class="fc-ex">💡 ${formatRichText(item.explain)}</div>` : ''}
+            </div>
+          </div>
+        </button>
+      </div>
+      <div class="fc-controls">
+        <button type="button" class="pbtn sm white" id="fc-prev" ${idx === 0 ? 'disabled' : ''}>◀ 이전</button>
+        ${ttsBtn}
+        <button type="button" class="pbtn sm white" id="fc-shuffle">🔀 섞기</button>
+        <button type="button" class="pbtn sm ok" id="fc-know">✅ 알아요</button>
+        <button type="button" class="pbtn sm pink" id="fc-hard">🤔 헷갈려요</button>
+        <button type="button" class="pbtn sm white" id="fc-next" ${idx >= deck.length - 1 ? 'disabled' : ''}>다음 ▶</button>
+      </div>
+      <div class="m-actions"><button type="button" class="pbtn gold" id="m-close">예습 끝내기</button></div>`, 'narrow', 'info', () => stopSpeak());
+
+    $('#fc-card').onclick = e => {
+      if (e.target.closest('img.q-img')) return;
+      flipped = !flipped;
+      sfx('flip');
+      $('#fc-card').classList.toggle('flipped', flipped);
+    };
+    if ($('#fc-tts')) {
+      $('#fc-tts').onclick = () => {
+        const sp = getSpeechSpec(item.q);
+        speakText(sp.text, sp.lang, app.setup.settings.ttsRate || 1);
+      };
+    }
+    $('#fc-shuffle').onclick = () => { shuffle(deck); idx = 0; flipped = false; sfx('click'); draw(); };
+    $('#fc-prev').onclick = () => { if (idx > 0) { idx--; flipped = false; sfx('click'); draw(); } };
+    $('#fc-next').onclick = () => { if (idx < deck.length - 1) { idx++; flipped = false; sfx('click'); draw(); } };
+    $('#fc-know').onclick = () => {
+      known++;
+      sfx('correct');
+      if (idx < deck.length - 1) { idx++; flipped = false; draw(); }
+      else { toast('🎉 모든 플래시카드 예습을 마쳤어요!'); closeModal(); }
+    };
+    $('#fc-hard').onclick = () => {
+      recordWrongQuestion(item);
+      if (actions.refreshTitle) actions.refreshTitle();
+      if (actions.renderSetup) actions.renderSetup();
+      sfx('click');
+      toast('📌 약점 오답 보관함에 담아 두었어요!');
+      if (idx < deck.length - 1) { idx++; flipped = false; draw(); }
+      else { flipped = true; draw(); }
+    };
+    $('#m-close').onclick = closeModal;
+  };
+  draw();
+}
+
+export function openLearningReportModal() {
+  const drawReport = () => {
+    const st = loadSoloStats();
+    const log = loadLearningLog();
+    const streak = computeStudyStreak(log.days);
+    const totalSolved = (log.totalCorrect || 0) + (log.totalWrong || 0);
+    const acc = totalSolved ? Math.round((log.totalCorrect * 100) / totalSolved) : 0;
+    const subjs = Object.entries(log.subjects || {});
+    const badges = computeAchievements(st, log);
+    const unlockedCount = badges.filter(b => b.unlocked).length;
+    const quests = getDailyQuestList();
+    const { frames, titles } = computeProfileCosmetics(st, log);
+    const cos = loadProfileCosmetic();
+
+    const box = openModal(`
+      <p class="m-title">📈 내 공부 기록 · 퀘스트 · 꾸미기</p>
+      <p class="m-desc">매일 조금씩 퀴즈를 풀고 배지와 캐릭터 테두리·칭호를 모아 보세요!</p>
+      <div class="rep-grid">
+        <div class="dash-stat"><b>🔥 ${streak}일</b><small>연속 학습</small></div>
+        <div class="dash-stat"><b>${log.gamesPlayed}판</b><small>총 완료 게임</small></div>
+        <div class="dash-stat"><b>${totalSolved}문제</b><small>누적 풀이</small></div>
+        <div class="dash-stat"><b>${acc}%</b><small>누적 정답률</small></div>
+      </div>
+      <h4 style="margin:12px 0 6px">🌟 오늘의 일일 퀘스트</h4>
+      <div class="dq-list">
+        ${quests.map(q => `<div class="dq-item${q.done ? ' done' : ''}"><span>${q.done ? '✅' : q.icon} <b>${esc(q.label)}</b></span><span>${q.cur} / ${q.target}</span></div>`).join('')}
+      </div>
+      <h4 style="margin:12px 0 6px">🎨 캐릭터 테두리 &amp; 칭호 꾸미기</h4>
+      <div class="cos-grid">
+        ${frames.map(f => `<button type="button" class="cos-chip${cos.frame === f.id ? ' on' : ''}${f.unlocked ? '' : ' locked'}" data-cframe="${f.id}" ${f.unlocked ? '' : 'disabled'} title="${esc(f.need)}">${f.icon} ${esc(f.label)}${f.unlocked ? '' : ` <small>(${esc(f.need)})</small>`}</button>`).join('')}
+      </div>
+      <div class="cos-grid" style="margin-top:6px">
+        ${titles.map(t => `<button type="button" class="cos-chip${cos.title === t.label ? ' on' : ''}${t.unlocked ? '' : ' locked'}" data-ctitle="${esc(t.label)}" ${t.unlocked ? '' : 'disabled'} title="${esc(t.need)}">${esc(t.label)}${t.unlocked ? '' : ` <small>(${esc(t.need)})</small>`}</button>`).join('')}
+      </div>
+      <h4 style="margin:12px 0 6px">📚 과목별 정답률</h4>
+      ${subjs.length ? `<div class="dash-missed">${subjs.map(([name, s]) => {
+        const tot = (s.correct || 0) + (s.wrong || 0);
+        const p = tot ? Math.round((s.correct * 100) / tot) : 0;
+        return `<div class="dash-missed-row"><div style="font-weight:800;font-size:13.5px">${esc(name)} · ${p}% (${s.correct}/${tot}문제 · ${s.games}판)</div><div class="dash-bar-track"><div class="dash-bar-fill" style="width:${Math.max(6, p)}%;background:linear-gradient(90deg,#22c55e,#16a34a)"></div></div></div>`;
+      }).join('')}</div>`
+      : '<div class="hint">게임을 한 판 이상 끝내면 과목별 정답률이 자동으로 기록돼요.</div>'}
+      <h4 style="margin:14px 0 6px">🏅 도전과제 배지 (${unlockedCount} / ${badges.length})</h4>
+      <div class="badge-grid" id="rep-badges">
+        ${badges.map(b => `<div class="ach-card ${b.unlocked ? 'on' : ''}"><div class="ai">${b.icon}</div><b>${esc(b.name)}</b><small>${esc(b.desc)}</small></div>`).join('')}
+      </div>
+      <div class="m-actions"><button type="button" class="pbtn gold" id="m-close">닫기</button></div>`, 'wide', 'info');
+
+    box.querySelectorAll('[data-cframe]').forEach(b => b.onclick = () => {
+      saveProfileCosmetic({ ...loadProfileCosmetic(), frame: b.dataset.cframe });
+      if (actions.renderSetup) actions.renderSetup();
+      if (app.S && actions.render) actions.render();
+      sfx('coin');
+      toast('🎨 캐릭터 테두리를 바꿨어요!');
+      drawReport();
+    });
+    box.querySelectorAll('[data-ctitle]').forEach(b => b.onclick = () => {
+      saveProfileCosmetic({ ...loadProfileCosmetic(), title: b.dataset.ctitle });
+      if (actions.renderSetup) actions.renderSetup();
+      if (app.S && actions.render) actions.render();
+      sfx('coin');
+      toast(`✨ 칭호를 “${b.dataset.ctitle}”(으)로 바꿨어요!`);
+      drawReport();
+    });
+    $('#m-close').onclick = closeModal;
+  };
+  drawReport();
 }
 
 export function openShortcutsModal() {
@@ -631,6 +746,7 @@ export function initModals() {
   actions.openAnalyticsLookupModal = openAnalyticsLookupModal;
   actions.openAnalyticsModal = openAnalyticsModal;
   actions.openWeakBankModal = openWeakBankModal;
+  actions.openFlashcardModal = openFlashcardModal;
   actions.openLearningReportModal = openLearningReportModal;
   actions.openShortcutsModal = openShortcutsModal;
   actions.openHowto = openHowto;

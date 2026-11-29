@@ -9,6 +9,21 @@ export const TEAM_PRESETS = [
 
 export const EMOJIS = ['🦊', '🐳', '🐸', '🦄', '🐯', '🐼', '🐰', '🐻', '🐧', '🐙', '🦁', '🐲', '🐱', '🐶', '🐥', '🦖', '🐨', '🐝', '🦉', '🐹'];
 
+export const COLORBLIND_PALETTE = [
+  { color: '#0072B2', dark: '#004c78', light: '#cde9fb' },
+  { color: '#E69F00', dark: '#9e6c00', light: '#fef0c7' },
+  { color: '#009E73', dark: '#00684b', light: '#ccf5e7' },
+  { color: '#CC79A7', dark: '#8c446c', light: '#f9e3ef' },
+  { color: '#D55E00', dark: '#8f3f00', light: '#ffe2cc' },
+  { color: '#56B4E9', dark: '#1e78ad', light: '#dff3fd' }
+];
+
+export const BOSS_CONF = {
+  easy: { hp: 100, name: '아기 드래곤', emoji: '🐲', atk: 0.45 },
+  normal: { hp: 160, name: '퀴즈 드래곤', emoji: '🐉', atk: 0.65 },
+  hard: { hp: 220, name: '황금 드래곤', emoji: '🔥', atk: 0.85 }
+};
+
 export const DEFAULT_SETTINGS = {
   playMode: 'team',
   aiLevel: 'normal',
@@ -19,9 +34,11 @@ export const DEFAULT_SETTINGS = {
   bingoPts: 30,
   golden: 3,
   timer: 0,
+  gameTimeLimit: 0,
   roundLimit: 0,
   bingoGoal: 0,
   wrongMode: 'keep',
+  answerMode: 'default',
   stealOnWrong: false,
   shuffle: true,
   rewards: true,
@@ -39,6 +56,8 @@ export const DEFAULT_SETTINGS = {
   jeopardyPts: false,
   poolNoRepeat: true,
   bigScreen: false,
+  colorblind: false,
+  lang: 'ko',
   liveBuzzer: false,
   bgmStyle: 'upbeat',
   theme: 'forest',

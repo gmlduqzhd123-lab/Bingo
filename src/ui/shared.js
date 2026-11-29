@@ -69,6 +69,72 @@ export function applyBigScreen(on) {
   document.body.classList.toggle('big-screen', !!on);
 }
 
+export function applyColorblind(on) {
+  document.body.classList.toggle('cb-mode', !!on);
+}
+
+const I18N_MAP = {
+  ko: {
+    '#btn-new': '👥 팀 대결 (교실용)',
+    '#btn-solo': '🤖 혼자 하기 (컴퓨터와 대결)',
+    '#btn-code-join': '🔑 선생님 코드',
+    '#btn-live-join': '📡 실시간 방',
+    '#btn-editor': '📝 문제 만들기',
+    '#btn-library': '🏛️ 공개 창고',
+    '#btn-hof': '🏆 명예의 전당',
+    '#btn-report': '📈 내 공부 기록',
+    '#btn-howto': '❓ 게임 방법',
+    '#btn-keys': '⌨️ 단축키',
+    '#btn-start': '🚩 게임 시작!',
+    '#g-home': '◀ 처음',
+    '#g-end': '🏁 끝내기',
+    '#r-again': '🔁 같은 설정으로 다시'
+  },
+  en: {
+    '#btn-new': '👥 Team Battle (Class)',
+    '#btn-solo': '🤖 Solo Play (vs AI)',
+    '#btn-code-join': '🔑 Join by Code',
+    '#btn-live-join': '📡 Live Room',
+    '#btn-editor': '📝 Quiz Editor',
+    '#btn-library': '🏛️ Public Library',
+    '#btn-hof': '🏆 Hall of Fame',
+    '#btn-report': '📈 Study Report',
+    '#btn-howto': '❓ How to Play',
+    '#btn-keys': '⌨️ Shortcuts',
+    '#btn-start': '🚩 Start Game!',
+    '#g-home': '◀ Home',
+    '#g-end': '🏁 Finish',
+    '#r-again': '🔁 Play Again'
+  }
+};
+
+export function applyLang(lang = 'ko') {
+  const l = lang === 'en' ? 'en' : 'ko';
+  document.documentElement.lang = l;
+  document.body.dataset.lang = l;
+  const btn = $('#btn-lang');
+  if (btn) btn.textContent = l === 'en' ? '🌐 한국어' : '🌐 EN';
+  const dict = I18N_MAP[l];
+  Object.entries(dict).forEach(([sel, txt]) => {
+    const el = $(sel);
+    if (el) el.textContent = txt;
+  });
+}
+
+export function openImageLightbox(src, alt = '그림 크게 보기') {
+  const ov = $('#qr-zoom-overlay');
+  if (!ov || !src) return;
+  ov.innerHTML = `
+    <div class="qr-zoom-card img-zoom-card">
+      <img src="${esc(src)}" alt="${esc(alt)}" style="max-width:86vw;max-height:74vh;border-radius:12px;object-fit:contain">
+      <button type="button" class="pbtn gold" id="img-zoom-close">닫기</button>
+    </div>`;
+  ov.classList.add('show');
+  const closeFn = () => { ov.classList.remove('show'); ov.innerHTML = ''; };
+  $('#img-zoom-close').onclick = closeFn;
+  $('#img-zoom-close').focus();
+}
+
 export function renderImgTag(src, cls = 'q-img', alt = '문제 그림', extraStyle = '') {
   const s = String(src || '').trim();
   if (!s || !isSafeImageUrl(s)) return '';
@@ -400,6 +466,10 @@ export function pushUndo() {
 export function initSharedUI() {
   $('#modal').addEventListener('click', e => {
     if (e.target === $('#modal') && (app.modalType === 'info' || app.modalType === 'manage' || app.modalType === 'settings')) closeModal();
+  });
+  $('#modal-box').addEventListener('click', e => {
+    const img = e.target.closest('img.q-img');
+    if (img && img.src) openImageLightbox(img.src, img.alt || '문제 그림');
   });
   $('#cf-ok').onclick = () => finishConfirm(true);
   $('#cf-cancel').onclick = () => finishConfirm(false);

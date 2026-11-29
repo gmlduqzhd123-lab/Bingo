@@ -1,6 +1,6 @@
-import { AI_CONF } from '../data/sets.js';
-import { getLines, neighbors, boardN, lineOwners, tileCount, bingoCount, score, computeStanding, validTargets, computeReachMap } from '../core/engine.js';
-import { load, store } from '../utils/storage.js';
+import { AI_CONF, COLORBLIND_PALETTE } from '../data/sets.js';
+import { getLines, neighbors, boardN, lineOwners, tileCount, bingoCount, score, computeStanding, validTargets, computeReachMap, isCoopBossMode } from '../core/engine.js';
+import { load, store, loadProfileCosmetic } from '../utils/storage.js';
 import { AU, volLabel, sfx, setBgmStyle } from '../utils/audio.js';
 import {
   $,
@@ -13,6 +13,8 @@ import {
   applyTheme,
   applyMotion,
   applyBigScreen,
+  applyColorblind,
+  applyLang,
   toast,
   openModal,
   closeModal,
@@ -20,6 +22,11 @@ import {
   addLog,
   saveGame
 } from './shared.js';
+
+function teamPal(S, k) {
+  if (S?.settings?.colorblind) return COLORBLIND_PALETTE[k % COLORBLIND_PALETTE.length];
+  return S.teams[k];
+}
 
 export function triggerTileFx(indices, cls) {
   if (isReducedMotion()) return;
@@ -108,7 +115,7 @@ export function renderBoard() {
     let cls = 'tile';
     let style = '';
     if (t.owner >= 0) {
-      const tm = S.teams[t.owner];
+      const tm = teamPal(S, t.owner);
       cls += ' owned pat' + (t.owner % 6);
       style = `--f:${tm.color};--s:${tm.dark};--h:${tm.light}`;
     } else if (t.opened) {
@@ -155,12 +162,16 @@ export function renderTeams() {
   R.innerHTML = '';
   const scores = S.teams.map((_, k) => score(S, k));
   const isSolo = S.settings.playMode === 'solo';
+  const cos = isSolo ? loadProfileCosmetic() : null;
   S.teams.forEach((t, k) => {
+    const pal = teamPal(S, k);
     const el = document.createElement('div');
-    el.className = 'tcard' + (k === S.turn && !S.over ? ' turn' : '');
-    el.style.cssText = `--c:${t.color};--d:${t.dark}`;
+    const frameCls = isSolo && k === 0 && cos?.frame && cos.frame !== 'default' ? ` frame-${cos.frame}` : '';
+    el.className = 'tcard' + (k === S.turn && !S.over ? ' turn' : '') + frameCls;
+    el.style.cssText = `--c:${pal.color};--d:${pal.dark}`;
     const st = [];
-    if (t.isAI) st.push(`<span class="ai-badge">🤖 AI · ${(AI_CONF[t.aiLevel || 'normal'] || AI_CONF.normal).label}</span>`);
+    if (isSolo && k === 0 && cos?.title) st.push(`<span class="cos-title-pill">${esc(cos.title)}</span>`);
+    if (t.isAI) st.push(`<span class="ai-badge">${t.isBoss ? '🐉 보스' : `🤖 AI · ${(AI_CONF[t.aiLevel || 'normal'] || AI_CONF.normal).label}`}</span>`);
     if ((t.combo || 0) >= 2) st.push(`<span class="combo-badge" title="연속 정답">🔥 ${t.combo}연속</span>`);
     if (t.shield) st.push(`<span title="방패">🛡️×${t.shield}</span>`);
     if (t.freeze) st.push(`<span title="얼음">❄️ 쉬기${t.freeze > 1 ? '×' + t.freeze : ''}</span>`);
@@ -242,8 +253,22 @@ export function renderBanner() {
   if (!S) return;
   const t = S.teams[S.turn];
   const b = $('#banner');
-  b.style.setProperty('--c', t.color);
+  const tPal = teamPal(S, S.turn);
+  b.style.setProperty('--c', tPal.color);
   b.classList.toggle('pending', !!S.pending);
+  const bossEl = $('#boss-hp-bar');
+  if (bossEl) {
+    if (isCoopBossMode(S)) {
+      const pct = S.boss.maxHp ? Math.max(0, Math.min(100, Math.round((S.boss.hp * 100) / S.boss.maxHp))) : 0;
+      bossEl.innerHTML = `
+        <div class="boss-hp-head"><span>${esc(S.boss.emoji)} <b>${esc(S.boss.name)}</b></span><span>❤️ HP <b>${S.boss.hp}</b> / ${S.boss.maxHp}</span></div>
+        <div class="boss-hp-track"><div class="boss-hp-fill" style="width:${pct}%"></div></div>`;
+      bossEl.classList.remove('hidden');
+    } else {
+      bossEl.classList.add('hidden');
+    }
+  }
+  if (actions.refreshLiveRaceBoard) actions.refreshLiveRaceBoard();
   const mb = $('#solo-mission-bar');
   if (mb) {
     if (S.settings.playMode === 'solo' && !S.over && S.teams[0]) {
@@ -348,6 +373,8 @@ export function openQuickSettings() {
       <div class="opt-row"><label>읽기 속도</label><select id="qs-ttsrate"><option value="0.8">🐢 천천히</option><option value="1">보통</option><option value="1.15">🐇 빠르게</option></select></div>
       <div class="opt-row"><label for="qs-listen">🎧 듣기 평가 모드</label><input type="checkbox" id="qs-listen"></div>
       <div class="opt-row"><label for="qs-bigscreen">🖥️ 전자칠판 대형 모드</label><input type="checkbox" id="qs-bigscreen"></div>
+      <div class="opt-row"><label for="qs-cb">👁️ 색약 친화 고대비 색상</label><input type="checkbox" id="qs-cb"></div>
+      <div class="opt-row"><label>🌐 언어 (Language)</label><select id="qs-lang"><option value="ko">한국어</option><option value="en">English</option></select></div>
       <div class="opt-row"><label for="qs-autonext">정답 후 자동 넘김</label><input type="checkbox" id="qs-autonext"></div>
       <div class="opt-row"><label for="qs-reach">빙고 직전 🔥 힌트</label><input type="checkbox" id="qs-reach"></div>
       <div class="opt-row"><label for="qs-combo">🔥 3연속 콤보 보너스 (+5점)</label><input type="checkbox" id="qs-combo"></div>
@@ -365,6 +392,8 @@ export function openQuickSettings() {
   $('#qs-ttsrate').value = String(st.ttsRate || 1);
   $('#qs-listen').checked = !!st.listeningMode;
   $('#qs-bigscreen').checked = !!st.bigScreen;
+  $('#qs-cb').checked = !!st.colorblind;
+  $('#qs-lang').value = st.lang === 'en' ? 'en' : 'ko';
   $('#qs-autonext').checked = !!st.autoNext;
   $('#qs-reach').checked = !!st.reachHint;
   $('#qs-combo').checked = !!st.comboBonus;
@@ -381,6 +410,8 @@ export function openQuickSettings() {
     st.ttsRate = +$('#qs-ttsrate').value || 1;
     st.listeningMode = $('#qs-listen').checked;
     st.bigScreen = $('#qs-bigscreen').checked;
+    st.colorblind = $('#qs-cb').checked;
+    st.lang = $('#qs-lang').value;
     st.autoNext = $('#qs-autonext').checked;
     st.reachHint = $('#qs-reach').checked;
     st.comboBonus = $('#qs-combo').checked;
@@ -391,7 +422,7 @@ export function openQuickSettings() {
     Object.assign(app.setup.settings, {
       theme: st.theme, bgmStyle: st.bgmStyle, timer: st.timer,
       ttsAuto: st.ttsAuto, ttsRate: st.ttsRate, listeningMode: st.listeningMode,
-      bigScreen: st.bigScreen, autoNext: st.autoNext, reachHint: st.reachHint,
+      bigScreen: st.bigScreen, colorblind: st.colorblind, lang: st.lang, autoNext: st.autoNext, reachHint: st.reachHint,
       comboBonus: st.comboBonus, stealOnWrong: st.stealOnWrong,
       hint5050: st.hint5050, reduceMotion: st.reduceMotion, aiFast: st.aiFast
     });
@@ -399,10 +430,12 @@ export function openQuickSettings() {
     applyTheme(st.theme);
     applyMotion(st.reduceMotion);
     applyBigScreen(st.bigScreen);
+    applyColorblind(st.colorblind);
+    applyLang(st.lang);
     setBgmStyle(st.bgmStyle);
     render();
   };
-  ['#qs-theme', '#qs-bgm', '#qs-timer', '#qs-ttsauto', '#qs-ttsrate', '#qs-listen', '#qs-bigscreen', '#qs-autonext', '#qs-reach', '#qs-combo', '#qs-steal', '#qs-hint50', '#qs-motion', '#qs-aifast'].forEach(sel => {
+  ['#qs-theme', '#qs-bgm', '#qs-timer', '#qs-ttsauto', '#qs-ttsrate', '#qs-listen', '#qs-bigscreen', '#qs-cb', '#qs-lang', '#qs-autonext', '#qs-reach', '#qs-combo', '#qs-steal', '#qs-hint50', '#qs-motion', '#qs-aifast'].forEach(sel => {
     const el = $(sel);
     if (el) el.addEventListener('change', sync);
   });

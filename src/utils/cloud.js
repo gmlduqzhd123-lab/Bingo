@@ -35,24 +35,55 @@ async function sbFetch(path, options = {}, timeoutMs = 8000) {
   }
 }
 
-export async function uploadSharedSet(title, content, questionCount, baseUrl = '') {
+export async function uploadSharedSet(title, content, questionCount, baseUrl = '', editPin = '') {
   const cleanTitle = String(title || '공유 문제 세트').trim().slice(0, 60) || '공유 문제 세트';
   const cleanContent = String(content || '').trim().slice(0, 40000);
   const count = Math.max(1, Math.min(200, Number(questionCount) || 1));
+  const pinHash = editPin ? await hashPin(editPin) : '';
 
   for (let attempt = 0; attempt < 3; attempt++) {
     const code = generateShareCode();
-    const res = await sbFetch('bingo_shared_sets', {
+    const basePayload = { code, title: cleanTitle, content: cleanContent, question_count: count };
+    const payload = pinHash ? { ...basePayload, edit_pin_hash: pinHash } : basePayload;
+    let res = await sbFetch('bingo_shared_sets', {
       method: 'POST',
       headers: { Prefer: 'return=representation' },
-      body: JSON.stringify({ code, title: cleanTitle, content: cleanContent, question_count: count })
+      body: JSON.stringify(payload)
     });
+    if (res.status === 400 && pinHash) {
+      res = await sbFetch('bingo_shared_sets', {
+        method: 'POST',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify(basePayload)
+      });
+    }
     if (res.status === 409) continue;
     if (!res.ok) throw new Error(`Upload failed (${res.status})`);
     const originPath = baseUrl || (typeof location !== 'undefined' ? location.href.split('#')[0].split('?')[0] : '');
-    return { code, shareUrl: `${originPath}?code=${code}` };
+    return { code, shareUrl: `${originPath}?code=${code}`, hasPin: !!pinHash };
   }
   throw new Error('Could not allocate share code');
+}
+
+export async function updateSharedSet(rawCode, title, content, questionCount, editPin) {
+  const code = normalizeCode(rawCode);
+  if (!code || !editPin) return { ok: false, reason: 'INVALID_INPUT' };
+  const pinHash = await hashPin(editPin);
+  const cleanTitle = String(title || '공유 문제 세트').trim().slice(0, 60) || '공유 문제 세트';
+  const cleanContent = String(content || '').trim().slice(0, 40000);
+  const count = Math.max(1, Math.min(200, Number(questionCount) || 1));
+  try {
+    const res = await sbFetch('rpc/bingo_set_update', {
+      method: 'POST',
+      body: JSON.stringify({ p_code: code, p_title: cleanTitle, p_content: cleanContent, p_count: count, p_pin_hash: pinHash })
+    });
+    if (res.status === 404) return { ok: false, reason: 'RPC_MISSING' };
+    if (!res.ok) return { ok: false, reason: 'HTTP_' + res.status };
+    const ok = await res.json();
+    return { ok: !!ok, reason: ok ? 'OK' : 'WRONG_PIN' };
+  } catch {
+    return { ok: false, reason: 'NETWORK' };
+  }
 }
 
 export async function fetchSharedSet(rawCode) {

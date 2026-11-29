@@ -92,7 +92,14 @@ async function runAIQuestion(i, sid) {
   const opts = isOX ? ['O', 'X'] : (q.opts ? shuffle([...q.opts]) : null);
   const longCls = q.q.length > 65 ? ' long' : '';
   const lvlKey = team.aiLevel || 'normal';
-  const persona = AI_PERSONAS[lvlKey] || AI_PERSONAS.normal;
+  const persona = team.isBoss
+    ? {
+        badge: `${team.emoji} ${team.name}`,
+        think: ['크르르… 이 칸은 내가 먹어 치우겠다!', '후후… 반 전체가 덤벼도 소용없다!', '용의 눈으로 정답을 노려보는 중…'],
+        right: ['크하하! 내가 먼저 차지했다! 🔥', '드래곤의 반격 성공!', '어림없다! 내 땅이 늘어난다!'],
+        wrong: ['크헉! 정답을 놓치다니…!', '으아악! 지금이 우리 반 공격 찬스다!', '잠시 방심했을 뿐이다…!']
+      }
+    : (AI_PERSONAS[lvlKey] || AI_PERSONAS.normal);
   const box = openModal(`
     <div class="q-head" style="--c:${team.color}">
       <span>${persona.badge} 도전! (${(AI_CONF[lvlKey] || AI_CONF.normal).label})</span>
@@ -258,12 +265,20 @@ function drawCards(n = 3) {
 }
 
 function soloizeText(s) {
-  const isSolo = !!(app.S && app.S.settings && app.S.settings.playMode === 'solo');
-  if (!isSolo) return String(s || '');
-  return String(s || '')
-    .replace(/다른 팀/g, '컴퓨터')
-    .replace(/우리 팀/g, '내')
-    .replace(/모든 팀/g, '나와 컴퓨터 모두');
+  const mode = app.S && app.S.settings ? app.S.settings.playMode : 'team';
+  if (mode === 'solo') {
+    return String(s || '')
+      .replace(/다른 팀/g, '컴퓨터')
+      .replace(/우리 팀/g, '내')
+      .replace(/모든 팀/g, '나와 컴퓨터 모두');
+  }
+  if (mode === 'coop') {
+    return String(s || '')
+      .replace(/다른 팀/g, '보스')
+      .replace(/우리 팀/g, '우리 반')
+      .replace(/모든 팀/g, '우리 반과 보스 모두');
+  }
+  return String(s || '');
 }
 
 function cardFront(c) {

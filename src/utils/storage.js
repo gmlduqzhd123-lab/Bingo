@@ -392,3 +392,67 @@ export function markLibReported(id) {
     store('bq_lib_reported', list.slice(-100));
   }
 }
+
+/* ---------- 일일 퀘스트 & 캐릭터 꾸미기(프레임·칭호) ---------- */
+export function loadDailyQuests(todayKey = localDateKey()) {
+  const raw = load('bq_daily_quests', null);
+  if (raw && raw.date === todayKey) {
+    return {
+      date: todayKey,
+      solved: Number(raw.solved) || 0,
+      weakCleared: Number(raw.weakCleared) || 0,
+      games: Number(raw.games) || 0,
+      subjects: Array.isArray(raw.subjects) ? raw.subjects : []
+    };
+  }
+  return { date: todayKey, solved: 0, weakCleared: 0, games: 0, subjects: [] };
+}
+
+export function updateDailyQuestProgress({ solved = 0, weakCleared = 0, subject = '', gameCompleted = false } = {}, todayKey = localDateKey()) {
+  const dq = loadDailyQuests(todayKey);
+  dq.solved += Math.max(0, Number(solved) || 0);
+  dq.weakCleared += Math.max(0, Number(weakCleared) || 0);
+  if (gameCompleted) dq.games += 1;
+  const subj = String(subject || '').trim();
+  if (subj && !dq.subjects.includes(subj)) dq.subjects.push(subj);
+  store('bq_daily_quests', dq);
+  return dq;
+}
+
+export function getDailyQuestList(todayKey = localDateKey()) {
+  const dq = loadDailyQuests(todayKey);
+  return [
+    { id: 'dq_solve5', icon: '📝', label: '오늘 5문제 풀기', cur: Math.min(5, dq.solved), target: 5, done: dq.solved >= 5 },
+    { id: 'dq_game1', icon: '🏁', label: '오늘 1판 끝까지 완료', cur: Math.min(1, dq.games), target: 1, done: dq.games >= 1 },
+    { id: 'dq_subj2', icon: '🌈', label: '2가지 과목 도전 (또는 약점 1정복)', cur: Math.min(2, dq.weakCleared >= 1 ? 2 : dq.subjects.length), target: 2, done: dq.subjects.length >= 2 || dq.weakCleared >= 1 }
+  ];
+}
+
+export function computeProfileCosmetics(soloStats = {}, log = null) {
+  const st = soloStats || {};
+  const lg = log || loadLearningLog();
+  const achs = computeAchievements(st, lg);
+  const badgeCnt = achs.filter(a => a.unlocked).length;
+  const frames = [
+    { id: 'default', label: '기본 테두리', icon: '⬜', unlocked: true, need: '기본 제공' },
+    { id: 'gold', label: '황금 왕관', icon: '👑', unlocked: (st.wins || 0) >= 1, need: 'PC 첫 승리' },
+    { id: 'fire', label: '불꽃 콤보', icon: '🔥', unlocked: (lg.maxBingoSingle || 0) >= 2 || (st.maxStreak || 0) >= 2, need: '2빙고 또는 2연승' },
+    { id: 'rainbow', label: '무지개 마스터', icon: '🌈', unlocked: badgeCnt >= 4, need: '배지 4개 달성' }
+  ];
+  const titles = [
+    { id: 'sprout', label: '🌱 퀴즈 새싹', unlocked: true, need: '기본 제공' },
+    { id: 'challenger', label: '⭐ 빙고 도전자', unlocked: (lg.gamesPlayed || 0) >= 1, need: '1판 완료' },
+    { id: 'hunter', label: '🔥 콤보 헌터', unlocked: (st.wins || 0) >= 1 || (lg.totalCorrect || 0) >= 15, need: '첫 승리 또는 15정답' },
+    { id: 'master', label: '👑 퀴즈 마스터', unlocked: badgeCnt >= 4, need: '배지 4개 달성' }
+  ];
+  return { frames, titles, badgeCnt };
+}
+
+export function loadProfileCosmetic() {
+  const c = load('bq_cosmetic', null);
+  return c && typeof c === 'object' ? { frame: c.frame || 'default', title: c.title || '🌱 퀴즈 새싹' } : { frame: 'default', title: '🌱 퀴즈 새싹' };
+}
+
+export function saveProfileCosmetic(c) {
+  return store('bq_cosmetic', { frame: c?.frame || 'default', title: c?.title || '🌱 퀴즈 새싹' });
+}

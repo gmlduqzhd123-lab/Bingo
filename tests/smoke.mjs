@@ -153,6 +153,8 @@ for (const width of [390, 1280]) {
     hasQuickSummary: !!document.getElementById('setup-quick-summary'),
     setCount: document.querySelectorAll('#set-cards .set-card').length,
     has3x3: !!document.querySelector('[data-bsize="3"]'),
+    hasCoop: !!document.querySelector('[data-mode="coop"]'),
+    hasFlashcards: !!document.getElementById('btn-flashcards'),
     hasTeam6: !!document.querySelector('[data-mode="team6"]'),
     hasClsSave: !!document.getElementById('cls-prof-save'),
     hasBigScreen: !!document.getElementById('o-bigscreen'),
@@ -162,7 +164,7 @@ for (const width of [390, 1280]) {
     advOpen: !document.getElementById('adv-panel')?.classList.contains('hidden'),
     overflow: document.documentElement.scrollWidth - innerWidth,
   }));
-  if (!setupCheck.active || !setupCheck.hasSearch || !setupCheck.hasQuickSummary || setupCheck.setCount < 10 || !setupCheck.has3x3 || !setupCheck.hasTeam6 || !setupCheck.hasClsSave || !setupCheck.hasBigScreen || !setupCheck.hasListen || !setupCheck.hasJeopardy || !setupCheck.hasPool || !setupCheck.advOpen) {
+  if (!setupCheck.active || !setupCheck.hasSearch || !setupCheck.hasQuickSummary || setupCheck.setCount < 10 || !setupCheck.has3x3 || !setupCheck.hasCoop || !setupCheck.hasFlashcards || !setupCheck.hasTeam6 || !setupCheck.hasClsSave || !setupCheck.hasBigScreen || !setupCheck.hasListen || !setupCheck.hasJeopardy || !setupCheck.hasPool || !setupCheck.advOpen) {
     problems.push(`${width}px: 설정 화면 요소(10종세트·검색·학급프로파일·세부설정)가 정상 표시되지 않음`);
   }
   if (width === 390 && setupCheck.overflow > 1) problems.push(`390px: 설정 화면이 옆으로 ${setupCheck.overflow}px 넘침`);

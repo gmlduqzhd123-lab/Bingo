@@ -30,7 +30,7 @@
 
 <!-- ===== 타이틀 ===== -->
 <section id="screen-title" class="screen active">
-  <div class="ys-top"><button type="button" class="ys-chip" data-ys-install>📲 <span class="ys-wide">앱&nbsp;</span>설치</button><button type="button" class="ys-chip" data-qr aria-label="QR 코드로 접속">📱 QR</button></div>
+  <div class="ys-top"><button type="button" class="ys-chip" id="btn-lang" aria-label="언어 전환">🌐 EN</button><button type="button" class="ys-chip" data-ys-install>📲 <span class="ys-wide">앱&nbsp;</span>설치</button><button type="button" class="ys-chip" data-qr aria-label="QR 코드로 접속">📱 QR</button></div>
   <div class="title-blocks" id="title-blocks"></div>
   <div class="logo">빙고 <span class="l2">땅따먹기</span><br>퀴즈</div>
   <div class="subtitle">혼자서 PC와 대결하거나 팀별로 빙고판을 차지하세요!</div>
@@ -109,6 +109,7 @@
       <select id="set-select" class="sr-only-select" aria-label="선택된 문제 세트"></select>
       <div class="set-info" id="set-info"></div>
       <div class="ed-btns">
+        <button type="button" class="pbtn sm blue" id="btn-flashcards">🃏 1분 플래시카드 예습</button>
         <button type="button" class="pbtn sm white" id="btn-editor2">📝 문제 세트 만들기 · 고치기</button>
         <button type="button" class="pbtn sm pink hidden" id="btn-weak-bank2"></button>
       </div>
@@ -139,11 +140,14 @@
           <div class="opt-row"><label for="o-reach">빙고 직전 힌트<small>1칸만 남으면 빙고 되는 칸을 🔥로 표시</small></label><input type="checkbox" id="o-reach" data-opt="reachHint"></div>
           <div class="opt-row"><label for="o-combo">🔥 3연속 콤보 보너스<small>3문제 이상 연속 정답 시 매번 +5점 추가</small></label><input type="checkbox" id="o-combo" data-opt="comboBonus"></div>
           <div class="opt-row"><label for="o-bigscreen">🖥️ 전자칠판 대형 모드<small>교실 TV·프로젝터용 큰 글자·고대비 보기</small></label><input type="checkbox" id="o-bigscreen" data-opt="bigScreen"></div>
+          <div class="opt-row"><label for="o-cb">👁️ 색약 친화 고대비 색상<small>모든 팀 색상을 색약에도 뚜렷하게 구분해요</small></label><input type="checkbox" id="o-cb" data-opt="colorblind"></div>
           <div class="opt-row"><label for="o-motion">애니메이션 줄이기<small>반짝임·흔들림 효과를 끄고 차분하게 진행</small></label><input type="checkbox" id="o-motion" data-opt="reduceMotion"></div>
         </div>
         <div class="panel">
           <h3>🎲 진행 · 카드 규칙</h3>
           <div class="opt-row"><label>제한 시간<small>시간이 끝나면 객관식·1인 주관식은 오답 처리</small></label><select data-opt="timer"><option value="0">없음</option><option value="15">15초</option><option value="20">20초</option><option value="30">30초</option><option value="60">60초</option></select></div>
+          <div class="opt-row"><label>⚡ 전체 제한 시간 (타임어택)<small>시간이 다 되면 그 시점 점수로 즉시 승부 결정</small></label><select data-opt="gameTimeLimit"><option value="0">없음</option><option value="180">3분 타임어택</option><option value="300">5분 타임어택</option><option value="600">10분 타임어택</option></select></div>
+          <div class="opt-row"><label>📝 풀이 방식 전환<small>객관식 세트를 주관식으로 바꿔 2차시 복습 가능</small></label><select data-opt="answerMode"><option value="default">문제 원래대로</option><option value="force_sa">모두 주관식으로 풀기</option></select></div>
           <div class="opt-row"><label>라운드 제한<small>모든 팀이 한 번씩 하면 1라운드</small></label><select data-opt="roundLimit"><option value="0">없음 (칸이 모두 열릴 때까지)</option><option value="4">4라운드</option><option value="6">6라운드</option><option value="8">8라운드</option><option value="10">10라운드</option><option value="12">12라운드</option></select></div>
           <div class="opt-row"><label>목표 빙고 (먼저 승리)<small>지정한 줄 수를 먼저 완성하면 바로 게임 종료</small></label><select data-opt="bingoGoal"><option value="0">없음 (끝까지 대결)</option><option value="1">1줄 먼저 달성</option><option value="2">2줄 먼저 달성</option><option value="3">3줄 먼저 달성</option></select></div>
           <div class="opt-row"><label>틀렸을 때<small>틀린 칸을 어떻게 할까요?</small></label><select data-opt="wrongMode"><option value="keep">칸 그대로 (다른 팀이 다시 도전)</option><option value="reveal">정답 공개 후 빈 땅이 됨</option></select></div>
@@ -202,6 +206,7 @@
           <button type="button" class="ed-qchip" data-edins=" | 배점: 20">💎 배점 20</button>
           <button type="button" class="ed-qchip" data-edwrap="**">**강조**</button>
           <button type="button" class="ed-qchip" data-edins="____">____ 빈칸</button>
+          <button type="button" class="ed-qchip" data-edins=" | 순서: 1단계 > 2단계 > 3단계">🔢 순서 배열</button>
           <button type="button" class="ed-qchip" data-edins=" | 듣기">🎧 듣기</button>
         </div>
         <textarea class="ed-field" id="ed-text" style="margin-top:8px" placeholder="여기에 문제를 붙여 넣으세요.&#10;&#10;식물이 햇빛을 받아 스스로 양분을 만드는 과정은? | 광합성 | 증산 작용 | 호흡 | 소화 | 해설: 빛 에너지를 이용해 양분을 만들어요.&#10;우리 몸에서 피를 온몸으로 보내는 기관은? | 심장"></textarea>
@@ -316,6 +321,7 @@
         </div>
       </div>
       <button class="pbtn pink" id="g-end">🏁 끝내기</button>
+      <div class="game-clock hidden" id="game-clock" aria-label="남은 게임 시간"></div>
       <div class="round" id="round"></div>
     </div>
   </div>
@@ -324,6 +330,8 @@
     <aside class="side left" id="side-left"></aside>
     <main class="board-wrap">
       <div class="mob-scores" id="mob-scores" aria-label="팀 점수 요약 (눌러서 관리)"></div>
+      <div id="boss-hp-bar" class="boss-hp-bar hidden" aria-label="협동 보스 체력"></div>
+      <div id="live-race-board" class="live-race-board hidden" aria-label="실시간 개인전 순위"></div>
       <div class="turn-banner" id="banner"></div>
       <div id="solo-guide-card" class="solo-guide-card hidden" role="note" aria-label="처음 하는 친구를 위한 3단계 안내"></div>
       <div id="solo-mission-bar" class="solo-mission-bar hidden" aria-label="1인 복습 미니 미션"></div>
@@ -351,6 +359,7 @@
   </div>
   <div class="res-secondary-row">
     <button class="pbtn ok" id="r-export-png">🖼️ 결과 카드 저장(.png)</button>
+    <button class="pbtn blue hidden" id="r-export-cert">📜 복습 인증서 저장(.png)</button>
     <button class="pbtn white" id="r-hof-save">🏆 명예의 전당 기록</button>
     <button class="pbtn white" id="r-hof-view">📜 명예의 전당</button>
     <button class="pbtn white" id="r-board">🗺️ 빙고판 보기</button>

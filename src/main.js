@@ -14,6 +14,8 @@ import {
   applyTheme,
   applyMotion,
   applyBigScreen,
+  applyColorblind,
+  applyLang,
   show,
   toast,
   trapTab,
@@ -104,6 +106,14 @@ if ($('#btn-keys')) $('#btn-keys').onclick = () => { sfx('click'); openShortcuts
 $('#btn-editor').onclick = () => { sfx('click'); openEditor('title'); };
 $('#btn-editor2').onclick = () => { sfx('click'); openEditor('setup'); };
 $('#btn-howto').onclick = $('#btn-howto2').onclick = () => { sfx('click'); openHowto(); };
+if ($('#btn-lang')) {
+  $('#btn-lang').onclick = () => {
+    sfx('click');
+    app.setup.settings.lang = app.setup.settings.lang === 'en' ? 'ko' : 'en';
+    saveSetup();
+    applyLang(app.setup.settings.lang);
+  };
+}
 $$('[data-go]').forEach(b => b.onclick = () => { sfx('click'); show(b.dataset.go); });
 
 $('#btn-start').onclick = async () => {
@@ -311,6 +321,8 @@ window.addEventListener('hashchange', checkSharedLaunch);
 applyTheme(app.setup.settings.theme);
 applyMotion(app.setup.settings.reduceMotion);
 applyBigScreen(app.setup.settings.bigScreen);
+applyColorblind(app.setup.settings.colorblind);
+applyLang(app.setup.settings.lang);
 renderSetup();
 refreshTitle();
 checkSharedLaunch();

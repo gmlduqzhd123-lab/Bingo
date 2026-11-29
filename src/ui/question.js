@@ -1,6 +1,6 @@
 import { matchShortAnswer, getSpeechSpec, makeChosungHint, formatRichText, isOXQuestion, normalizeOX } from '../core/questions.js';
-import { shuffle, boardN, lineOwners, bingoCount } from '../core/engine.js';
-import { store, recordWrongQuestion, resolveWrongQuestion } from '../utils/storage.js';
+import { shuffle, boardN, lineOwners, bingoCount, isCoopBossMode, applyBossDamage } from '../core/engine.js';
+import { store, recordWrongQuestion, resolveWrongQuestion, updateDailyQuestProgress } from '../utils/storage.js';
 import { sfx, vibrate, speakText, isTtsSupported } from '../utils/audio.js';
 import {
   $,
@@ -11,6 +11,7 @@ import {
   toast,
   announce,
   confetti,
+  shakeBoard,
   scheduleAutoNext,
   stopTimer,
   startQuestionTimer,
@@ -81,8 +82,20 @@ export async function checkBingo() {
     vibrate([40, 30, 60]);
     confetti();
     addLog(`🎯 ${S.teams[t].name} 빙고 ${gained[t]}줄!`);
-    await announce('BINGO!', `${teamTag(+t)} 빙고 ${gained[t]}줄 · +${gained[t] * S.settings.bingoPts}점`, 'bingo', 2300);
-    if (sid !== app.gameSession || !app.S) return;
+    if (isCoopBossMode(S) && +t === 0) {
+      const hit = applyBossDamage(S, gained[t] * S.settings.bingoPts);
+      shakeBoard();
+      if (actions.render) actions.render();
+      await announce('⚡ 빙고 필살기!', `${S.boss.emoji} ${S.boss.name} HP -${hit.dealt}!`, 'bingo', 2100);
+      if (sid !== app.gameSession || !app.S) return;
+      if (hit.defeated) {
+        if (actions.gameOver) actions.gameOver(`🎉 우리 반이 ${S.boss.name}을(를) 물리쳤어요!`);
+        return;
+      }
+    } else {
+      await announce('BINGO!', `${teamTag(+t)} 빙고 ${gained[t]}줄 · +${gained[t] * S.settings.bingoPts}점`, 'bingo', 2300);
+      if (sid !== app.gameSession || !app.S) return;
+    }
   }
 }
 
@@ -163,6 +176,19 @@ export async function resolveCorrect(i, lucky = false) {
         S.weakCleared = (S.weakCleared || 0) + 1;
         toast('✨ 약점 문제를 정복했어요!');
       }
+      updateDailyQuestProgress({ solved: 1, weakCleared: wr.cleared ? 1 : 0 });
+    }
+    if (isCoopBossMode(S) && me === 0) {
+      const basePts = Number(tile.pts) > 0 ? Number(tile.pts) : S.settings.tilePts;
+      const dmg = basePts * (tile.golden ? 2 : 1) + (team.combo >= 3 ? 5 : 0);
+      const hit = applyBossDamage(S, dmg);
+      shakeBoard();
+      toast(`⚔️ ${S.boss.emoji} ${S.boss.name}에게 -${hit.dealt} 데미지! (남은 HP ${hit.hp})`);
+      if (hit.defeated) {
+        if (actions.render) actions.render();
+        if (actions.gameOver) actions.gameOver(`🎉 우리 반이 ${S.boss.name}을(를) 물리쳤어요!`);
+        return;
+      }
     }
     if (team.combo >= 3) {
       sfx('combo');
@@ -217,16 +243,17 @@ export function openQuestion(i, stealOpts = null) {
   const S = app.S;
   const tile = S.tiles[i];
   const q = tile.q;
-  const isSteal = !!(stealOpts && stealOpts.stealer != null);
-  const actorIdx = isSteal ? stealOpts.stealer : S.turn;
+  let isSteal = !!(stealOpts && stealOpts.stealer != null);
+  let actorIdx = isSteal ? stealOpts.stealer : S.turn;
   const origTurn = isSteal ? stealOpts.origTurn : S.turn;
-  const team = S.teams[actorIdx];
-  const isOX = isOXQuestion(q);
-  const opts = isOX ? ['O', 'X'] : (q.opts ? shuffle([...q.opts]) : null);
+  let team = S.teams[actorIdx];
+  const isOrder = Array.isArray(q.orderItems) && q.orderItems.length >= 2;
+  const isOX = !isOrder && isOXQuestion(q);
+  const opts = isOrder ? null : (isOX ? ['O', 'X'] : (q.opts ? shuffle([...q.opts]) : null));
   const isSolo = S.settings.playMode === 'solo';
-  const isSoloSA = !isOX && !opts && isSolo && !team.isAI;
-  const canHintMC = !!(!isOX && opts && opts.length >= 4 && S.settings.hint5050 && (team.hintsLeft || 0) > 0);
-  const canHintSA = !!(!isOX && !opts && S.settings.hint5050 && (team.hintsLeft || 0) > 0 && makeChosungHint(q.a));
+  const isSoloSA = !isOrder && !isOX && !opts && (isSolo || S.settings.playMode === 'coop') && !team.isAI;
+  const canHintMC = !!(!isOrder && !isOX && opts && opts.length >= 4 && S.settings.hint5050 && (team.hintsLeft || 0) > 0);
+  const canHintSA = !!(!isOrder && !isOX && !opts && S.settings.hint5050 && (team.hintsLeft || 0) > 0 && makeChosungHint(q.a));
   const longCls = q.q.length > 65 ? ' long' : '';
   const isListening = !!(S.settings.listeningMode || q.listen);
   const speechSrc = q.listen && q.listen !== 'auto' ? q.listen : q.q;
@@ -248,7 +275,19 @@ export function openQuestion(i, stealOpts = null) {
   }
 
   let bodyOptsHtml = '';
-  if (isOX) {
+  const shuffledOrder = isOrder ? shuffle([...q.orderItems]) : [];
+  if (isOrder) {
+    bodyOptsHtml = `
+      <div class="q-order-wrap">
+        <div class="q-order-slots" id="q-order-slots"><span class="hint" style="margin:0">아래 보기를 순서대로 눌러 채워 주세요</span></div>
+        <div class="q-order-pool" id="q-order-pool">${shuffledOrder.map((item, k) => `<button type="button" class="q-order-chip" data-oidx="${k}">${formatRichText(item)}</button>`).join('')}</div>
+        <div class="q-order-ctrl">
+          <button type="button" class="pbtn sm white" id="q-order-reset">↩ 다시 고르기</button>
+          <button type="button" class="pbtn gold" id="q-order-submit" disabled>✅ 순서 제출</button>
+        </div>
+      </div>
+      <div class="q-answer" id="q-answer">정답 순서: <b>${formatRichText(q.a)}</b></div>`;
+  } else if (isOX) {
     bodyOptsHtml = `<div class="q-ox-grid">
       <button type="button" class="q-ox-btn ox-o" data-ox="O">⭕<small>그렇다 (O) <kbd class="kh">O/1</kbd></small></button>
       <button type="button" class="q-ox-btn ox-x" data-ox="X">❌<small>아니다 (X) <kbd class="kh">X/2</kbd></small></button>
@@ -261,8 +300,8 @@ export function openQuestion(i, stealOpts = null) {
 
   let stolen = false;
   const box = openModal(`
-    <div class="q-head" style="--c:${team.color}">
-      <span>${isSteal ? `⚡ 스틸 도전! ${teamTag(actorIdx)}` : `${teamTag(actorIdx)} 도전!`}</span>
+    <div class="q-head" id="q-head-bar" style="--c:${team.color}">
+      <span id="q-head-actor">${isSteal ? `⚡ 스틸 도전! ${teamTag(actorIdx)}` : `${teamTag(actorIdx)} 도전!`}</span>
       <div class="q-head-r">
         ${ttsBtn}
         <button type="button" class="q-fbtn" id="q-fdec" title="글자 작게">A-</button>
@@ -285,7 +324,7 @@ export function openQuestion(i, stealOpts = null) {
     <div class="q-msg" id="q-msg"></div>
     <div id="q-steal-wrap"></div>
     <div class="q-actions" id="q-actions">
-      ${isOX || opts ? '' : (isSoloSA ? '<button class="pbtn white" id="q-reveal">🤷 모르겠어요 (정답 보기)</button>' : '<button class="pbtn gold" id="q-reveal">👀 정답 보기<kbd class="kh">Space</kbd></button><button class="pbtn ok" id="q-ok">⭕ 맞혔어요<kbd class="kh">O</kbd></button><button class="pbtn bad" id="q-no">❌ 틀렸어요<kbd class="kh">X</kbd></button>')}
+      ${isOrder || isOX || opts ? '' : (isSoloSA ? '<button class="pbtn white" id="q-reveal">🤷 모르겠어요 (정답 보기)</button>' : '<button class="pbtn gold" id="q-reveal">👀 정답 보기<kbd class="kh">Space</kbd></button><button class="pbtn ok" id="q-ok">⭕ 맞혔어요<kbd class="kh">O</kbd></button><button class="pbtn bad" id="q-no">❌ 틀렸어요<kbd class="kh">X</kbd></button>')}
       ${canHintMC ? `<button type="button" class="pbtn blue" id="q-hint">💡 보기 2개 지우기 (${team.hintsLeft})</button>` : ''}
       ${canHintSA ? `<button type="button" class="pbtn blue" id="q-sa-hint">💡 초성·철자 힌트 (${team.hintsLeft})</button>` : ''}
       ${isSteal ? '<button type="button" class="pbtn ghost" id="q-steal-skip">↩ 스틸 건너뛰기</button>' : (isSolo ? '' : '<button class="pbtn ghost" id="q-cancel">↩ 문제 닫기 (다른 칸 고르기)<kbd class="kh">Esc</kbd></button>')}
@@ -313,6 +352,23 @@ export function openQuestion(i, stealOpts = null) {
 
   if ($('#live-resp-box')) {
     $('#live-resp-box').addEventListener('click', e => {
+      const bb = e.target.closest('[data-live-buzz-team]');
+      if (bb && !answered) {
+        const nextIdx = +bb.dataset.liveBuzzTeam;
+        if (S.teams[nextIdx]) {
+          actorIdx = nextIdx;
+          team = S.teams[actorIdx];
+          isSteal = actorIdx !== origTurn;
+          const hb = $('#q-head-bar');
+          if (hb) hb.style.setProperty('--c', team.color);
+          const ha = $('#q-head-actor');
+          if (ha) ha.innerHTML = `🔔 버저 도전! ${teamTag(actorIdx)}`;
+          sfx('turn');
+          addLog(`🔔 버저 1등: ${team.name} 즉시 답변권 연결`);
+          toast(`🔔 ${team.emoji} ${team.name}에게 즉시 답변권을 연결했어요!`);
+        }
+        return;
+      }
       const ab = e.target.closest('[data-live-apply-opt]');
       if (!ab) return;
       const ans = ab.dataset.liveApplyOpt;
@@ -446,7 +502,51 @@ export function openQuestion(i, stealOpts = null) {
     box.querySelectorAll('.q-opt').forEach(b => { if (opts[+b.dataset.k] === q.a) b.classList.add('right'); });
   };
 
-  if (isOX) {
+  if (isOrder) {
+    let picked = [];
+    const drawOrder = () => {
+      const slotsEl = $('#q-order-slots');
+      const poolEl = $('#q-order-pool');
+      const subBtn = $('#q-order-submit');
+      if (!slotsEl || !poolEl) return;
+      slotsEl.innerHTML = picked.length
+        ? picked.map((idx, pos) => `<button type="button" class="q-order-slot" data-oslot="${pos}"><b>${pos + 1}.</b> ${formatRichText(shuffledOrder[idx])}</button>`).join('')
+        : '<span class="hint" style="margin:0">아래 보기를 순서대로 눌러 채워 주세요</span>';
+      poolEl.querySelectorAll('.q-order-chip').forEach(ch => {
+        const idx = +ch.dataset.oidx;
+        ch.disabled = answered || picked.includes(idx);
+        ch.classList.toggle('used', picked.includes(idx));
+      });
+      if (subBtn) subBtn.disabled = answered || picked.length !== shuffledOrder.length;
+    };
+    $('#q-order-pool').addEventListener('click', e => {
+      if (answered) return;
+      const b = e.target.closest('[data-oidx]');
+      if (!b || b.disabled) return;
+      picked.push(+b.dataset.oidx);
+      sfx('click');
+      drawOrder();
+    });
+    $('#q-order-slots').addEventListener('click', e => {
+      if (answered) return;
+      const b = e.target.closest('[data-oslot]');
+      if (!b) return;
+      picked.splice(+b.dataset.oslot, 1);
+      sfx('click');
+      drawOrder();
+    });
+    $('#q-order-reset').onclick = () => { if (answered) return; picked = []; sfx('click'); drawOrder(); };
+    $('#q-order-submit').onclick = () => {
+      if (answered || picked.length !== shuffledOrder.length) return;
+      const seq = picked.map(idx => shuffledOrder[idx]);
+      const ok = seq.every((val, k) => val === q.orderItems[k]);
+      $('#q-answer').classList.add('show');
+      if (ok) { sfx('correct'); vibrate(20); $('#q-msg').textContent = '⭕ 완벽한 순서예요!'; }
+      else { sfx('wrong'); vibrate([30, 40, 30]); $('#q-msg').textContent = '❌ 순서가 조금 달라요!'; }
+      finish(ok, ok ? 1000 : 1800);
+      drawOrder();
+    };
+  } else if (isOX) {
     const rightOx = normalizeOX(q.a);
     box.querySelectorAll('.q-ox-btn').forEach(b => b.onclick = () => {
       if (answered) return;

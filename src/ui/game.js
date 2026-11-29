@@ -1,15 +1,66 @@
-import { TEAM_PRESETS, DEFAULT_SETTINGS, AI_CONF, REWARDS } from '../data/sets.js';
-import { parseQuestions } from '../core/questions.js';
+import { TEAM_PRESETS, COLORBLIND_PALETTE, BOSS_CONF, DEFAULT_SETTINGS, AI_CONF, REWARDS } from '../data/sets.js';
+import { parseQuestions, isOXQuestion } from '../core/questions.js';
 import { shuffle, getLines, neighbors, emptyStats, boardN, lineOwners, tileCount, bingoCount, score, computeStanding, assignJeopardyPoints } from '../core/engine.js';
 import { load, getSet, addHallOfFameEntry, selectPooledQuestions } from '../utils/storage.js';
 import { AU, saveAudio, volLabel, ac, sfx, bgmStart, bgmStop, setBgmStyle } from '../utils/audio.js';
-import { $, $$, esc, app, actions, applyTheme, applyMotion, applyBigScreen, show, toast, announce, openModal, closeModal, confirmModal, saveGame, teamTag, addLog } from './shared.js';
+import { $, $$, esc, app, actions, applyTheme, applyMotion, applyBigScreen, applyColorblind, applyLang, show, toast, announce, openModal, closeModal, confirmModal, saveGame, teamTag, addLog } from './shared.js';
 import { initBoard, render, renderTop, renderBingoLines, closeMoreMenu, toggleFullscreen, openQuickSettings, openTeamManage } from './board.js';
 import { initQuestion, pickTile } from './question.js';
 import { initRewards, scheduleAITurn, showCards, applyTeamEffect, pickTeam, detonateBomb, finishAction } from './rewards.js';
 import { initResult, gameOver, showResult, openReviewModal } from './result.js';
 
+let gameClockTimer = null;
+
+export function stopGameClock() {
+  if (gameClockTimer) {
+    clearInterval(gameClockTimer);
+    gameClockTimer = null;
+  }
+  const el = $('#game-clock');
+  if (el && (!app.S || !app.S.settings?.gameTimeLimit)) el.classList.add('hidden');
+}
+
+function renderGameClock() {
+  const el = $('#game-clock');
+  const S = app.S;
+  if (!el) return;
+  if (!S || !S.settings?.gameTimeLimit || S.gameRemainSec == null) {
+    el.classList.add('hidden');
+    return;
+  }
+  const rem = Math.max(0, Math.ceil(S.gameRemainSec));
+  const mm = String(Math.floor(rem / 60)).padStart(2, '0');
+  const ss = String(rem % 60).padStart(2, '0');
+  el.textContent = `⏱️ ${mm}:${ss}`;
+  el.classList.remove('hidden');
+  el.classList.toggle('urgent', rem <= 30 && rem > 0);
+}
+
+export function startGameClock() {
+  stopGameClock();
+  const S = app.S;
+  if (!S || !S.settings?.gameTimeLimit || S.over) { renderGameClock(); return; }
+  if (S.gameRemainSec == null) S.gameRemainSec = Number(S.settings.gameTimeLimit);
+  renderGameClock();
+  gameClockTimer = setInterval(() => {
+    const cur = app.S;
+    if (!cur || cur.over || !$('#screen-game').classList.contains('active')) {
+      if (!cur || cur.over) stopGameClock();
+      return;
+    }
+    if ($('#confirm-modal').classList.contains('show') || app.modalType === 'settings' || app.modalType === 'info') return;
+    cur.gameRemainSec = Math.max(0, (Number(cur.gameRemainSec) || 0) - 1);
+    renderGameClock();
+    if (cur.gameRemainSec <= 10 && cur.gameRemainSec > 0) sfx('tick');
+    if (cur.gameRemainSec <= 0) {
+      stopGameClock();
+      gameOver('⏰ 타임어택 제한 시간이 끝났어요!');
+    }
+  }, 1000);
+}
+
 export function startGame(opts = null) {
+  stopGameClock();
   app.gameSession++;
   app.aiFocusTile = -1;
   app.aiFastTurn = false;
@@ -20,9 +71,13 @@ export function startGame(opts = null) {
   const N = [3, 4, 5].includes(st.boardSize) ? st.boardSize : 5;
   const total = N * N;
   const isSolo = st.playMode === 'solo';
+  const isCoop = st.playMode === 'coop';
   const customQs = opts && Array.isArray(opts.customQuestions) ? opts.customQuestions : null;
   const activeSet = customQs ? null : getSet(st.setId);
-  const parsed = customQs ? customQs.map(q => ({ ...q, opts: q.opts ? [...q.opts] : null })) : parseQuestions(activeSet.text).list;
+  const rawParsed = customQs ? customQs.map(q => ({ ...q, opts: q.opts ? [...q.opts] : null })) : parseQuestions(activeSet.text).list;
+  const parsed = st.answerMode === 'force_sa'
+    ? rawParsed.map(q => (!q.orderItems && !isOXQuestion(q) && q.opts ? { ...q, opts: null } : q))
+    : rawParsed;
   const setId = (opts && opts.setId) || (activeSet ? activeSet.id : st.setId);
   const qs = customQs
     ? (() => { const a = [...parsed]; if (st.shuffle) shuffle(a); return a.slice(0, total); })()
@@ -39,26 +94,43 @@ export function startGame(opts = null) {
   if (st.jeopardyPts) assignJeopardyPoints(tiles, N);
   shuffle([...Array(total).keys()]).slice(0, Math.min(total, st.golden)).forEach(i => { tiles[i].golden = true; });
 
-  const mkTeam = (base, k, isAI = false, aiLevel = undefined) => ({
-    name: (base.name || '').trim() || TEAM_PRESETS[k % TEAM_PRESETS.length].name,
-    emoji: base.emoji || TEAM_PRESETS[k % TEAM_PRESETS.length].emoji,
-    color: TEAM_PRESETS[k % TEAM_PRESETS.length].color,
-    dark: TEAM_PRESETS[k % TEAM_PRESETS.length].dark,
-    light: TEAM_PRESETS[k % TEAM_PRESETS.length].light,
-    bonus: 0,
-    shield: 0,
-    freeze: 0,
-    double: false,
-    combo: 0,
-    hintsLeft: st.hint5050 ? 1 : 0,
-    isAI,
-    aiLevel,
-    stats: emptyStats()
-  });
+  const mkTeam = (base, k, isAI = false, aiLevel = undefined, isBoss = false) => {
+    const pal = st.colorblind ? COLORBLIND_PALETTE[k % COLORBLIND_PALETTE.length] : TEAM_PRESETS[k % TEAM_PRESETS.length];
+    return {
+      name: (base.name || '').trim() || TEAM_PRESETS[k % TEAM_PRESETS.length].name,
+      emoji: base.emoji || TEAM_PRESETS[k % TEAM_PRESETS.length].emoji,
+      color: pal.color,
+      dark: pal.dark,
+      light: pal.light,
+      bonus: 0,
+      shield: 0,
+      freeze: 0,
+      double: false,
+      combo: 0,
+      hintsLeft: st.hint5050 ? 1 : 0,
+      isAI,
+      isBoss,
+      aiLevel,
+      stats: emptyStats()
+    };
+  };
 
   let teams;
+  let bossObj = null;
   if (opts && Array.isArray(opts.teams) && opts.teams.length >= 2) {
-    teams = opts.teams.map((t, k) => mkTeam(t, k, !!t.isAI, t.isAI ? (t.aiLevel || st.aiLevel || 'normal') : undefined));
+    teams = opts.teams.map((t, k) => mkTeam(t, k, !!t.isAI, t.isAI ? (t.aiLevel || st.aiLevel || 'normal') : undefined, !!t.isBoss));
+    if (isCoop) {
+      const bc = BOSS_CONF[st.aiLevel || 'normal'] || BOSS_CONF.normal;
+      bossObj = { name: bc.name, emoji: bc.emoji, hp: bc.hp, maxHp: bc.hp };
+    }
+  } else if (isCoop) {
+    const bc = BOSS_CONF[st.aiLevel || 'normal'] || BOSS_CONF.normal;
+    bossObj = { name: bc.name, emoji: bc.emoji, hp: bc.hp, maxHp: bc.hp };
+    const className = (app.setup.solo.name || '').trim();
+    teams = [
+      mkTeam({ name: !className || className === '나' ? '우리 반' : className, emoji: app.setup.solo.emoji || '🏫' }, 0, false),
+      mkTeam({ name: bc.name, emoji: bc.emoji }, 1, true, st.aiLevel || 'normal', true)
+    ];
   } else if (isSolo) {
     teams = [
       mkTeam({ name: (app.setup.solo.name || '').trim() || '나', emoji: app.setup.solo.emoji || '🦊' }, 0, false),
@@ -72,10 +144,12 @@ export function startGame(opts = null) {
   const shareCode = (opts && opts.shareCode) || (activeSet ? activeSet.shareCode || null : null);
 
   app.S = {
-    v: 4,
+    v: 5,
     size: N,
     teams,
     tiles,
+    boss: bossObj,
+    gameRemainSec: Number(st.gameTimeLimit) > 0 ? Number(st.gameTimeLimit) : null,
     turn: 0,
     round: 1,
     settings: st,
@@ -102,15 +176,18 @@ export function startGame(opts = null) {
   applyTheme(st.theme);
   applyMotion(st.reduceMotion);
   applyBigScreen(st.bigScreen);
+  applyColorblind(st.colorblind);
+  applyLang(st.lang);
   setBgmStyle(st.bgmStyle);
   show('game');
   render();
+  startGameClock();
   sfx('fanfare');
   announce(
-    isSolo ? '🤖 PC와 대결!' : '게임 시작!',
-    isSolo ? `${teamTag(0)}부터 시작해요 (${(AI_CONF[st.aiLevel] || AI_CONF.normal).label})` : `${teamTag(0)} 팀부터 시작해요`,
-    '',
-    1800
+    isCoop ? `🐉 ${bossObj.name} 출현!` : (isSolo ? '🤖 PC와 대결!' : '게임 시작!'),
+    isCoop ? `우리 반이 힘을 합쳐 보스 HP ${bossObj.hp}을 0으로 만들어요!` : (isSolo ? `${teamTag(0)}부터 시작해요 (${(AI_CONF[st.aiLevel] || AI_CONF.normal).label})` : `${teamTag(0)} 팀부터 시작해요`),
+    isCoop ? 'bad' : '',
+    1900
   );
 }
 
@@ -152,9 +229,12 @@ export function resumeGame() {
   applyTheme(S.settings.theme);
   applyMotion(S.settings.reduceMotion);
   applyBigScreen(S.settings.bigScreen);
+  applyColorblind(S.settings.colorblind);
+  applyLang(S.settings.lang);
   setBgmStyle(S.settings.bgmStyle);
   show('game');
   render();
+  startGameClock();
   if (!S.over && S.teams[S.turn]?.isAI) { scheduleAITurn(); return; }
   if (S.phase === 'cards') showCards();
   else if (S.phase && S.phase.startsWith('team:')) {
@@ -172,6 +252,7 @@ export function initGame() {
   initResult();
   actions.startGame = startGame;
   actions.resumeGame = resumeGame;
+  actions.stopGameClock = stopGameClock;
 
   document.addEventListener('fullscreenchange', () => { if (app.S) renderTop(); });
   $('#g-fs').onclick = toggleFullscreen;
@@ -257,6 +338,7 @@ export function initGame() {
 
   $('#g-home').onclick = async () => {
     if (await confirmModal({ title: '처음 화면으로 갈까요?', desc: '게임은 자동 저장되어 ‘이어하기’로 계속할 수 있어요.' })) {
+      stopGameClock();
       app.gameSession++;
       app.aiFocusTile = -1;
       if (app.annFinish) app.annFinish();

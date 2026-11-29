@@ -1,5 +1,5 @@
 import { formatRichText, isSafeImageUrl, matchShortAnswer, normalizeOX, getSpeechSpec } from '../core/questions.js';
-import { boardN, score } from '../core/engine.js';
+import { boardN, score, getLines, shuffle } from '../core/engine.js';
 import { makeQRSvg } from '../utils/qr.js';
 import { createLiveChannel, normalizeRoomCode } from '../utils/realtime.js';
 import { inlineIdbImagesInText } from '../utils/imageStore.js';
@@ -54,6 +54,10 @@ function saveRecentLiveRoom(sl) {
       alias: sl.alias,
       avatar: sl.avatar || '🦊',
       teamIdx: sl.teamIdx,
+      correct: sl.correct || 0,
+      total: sl.total || 0,
+      streak: sl.streak || 0,
+      maxStreak: sl.maxStreak || 0,
       ts: Date.now()
     }));
   } catch {}
@@ -274,8 +278,12 @@ export function refreshLiveHostUI() {
   const respBox = $('#live-resp-box');
   if (respBox && liveRoom && liveRoom.qIndex >= 0) {
     const total = liveRoom.qAnswers.size;
+    const b0 = liveRoom.buzzes && liveRoom.buzzes[0];
+    const buzzTeamBtn = b0 && b0.teamIdx >= 0 && S && S.settings.playMode === 'team' && S.teams[b0.teamIdx]
+      ? ` <button type="button" class="pbtn sm gold" data-live-buzz-team="${b0.teamIdx}">⚡ ${esc(b0.teamLabel)} 즉시 답변권</button>`
+      : '';
     const buzzHtml = liveRoom.buzzes && liveRoom.buzzes.length
-      ? `<div class="live-buzz-box">🔔 선착순 버저: ${liveRoom.buzzes.slice(0, 3).map((b, idx) => `<span><b>${idx + 1}등</b> ${esc(b.teamLabel ? `${b.teamLabel} ` : '')}${esc(b.alias)}</span>`).join(' · ')}</div>`
+      ? `<div class="live-buzz-box">🔔 선착순 버저: ${liveRoom.buzzes.slice(0, 3).map((b, idx) => `<span><b>${idx + 1}등</b> ${esc(b.teamLabel ? `${b.teamLabel} ` : '')}${esc(b.alias)}</span>`).join(' · ')}${buzzTeamBtn}</div>`
       : '';
     respBox.classList.remove('hidden');
     const q = S?.tiles[liveRoom.qIndex]?.q;
@@ -319,12 +327,42 @@ export function refreshLiveHostUI() {
   }
 }
 
+export function refreshLiveRaceBoard() {
+  const el = $('#live-race-board');
+  const liveRoom = app.liveRoom;
+  if (!el) return;
+  if (!liveRoom || !liveRoom.soloRace) {
+    el.classList.add('hidden');
+    return;
+  }
+  const rows = [...liveRoom.raceProgress.values()]
+    .sort((a, b) => (b.score - a.score) || (b.bingos - a.bingos) || (b.tiles - a.tiles))
+    .slice(0, 5);
+  el.classList.remove('hidden');
+  el.innerHTML = `<div class="lrb-title">🏁 실시간 개인전 동시 빙고 TOP ${Math.max(1, rows.length)} (${liveRoom.raceProgress.size}명 진행 중)</div>
+    <div class="lrb-chips">${rows.length
+      ? rows.map((r, idx) => `<span class="lrb-chip">${['🥇', '🥈', '🥉', '4️⃣', '5️⃣'][idx]} ${esc(r.avatar)} ${esc(r.alias)} <b>${r.score}점</b>${r.bingos ? ` · 🎯${r.bingos}줄` : ''}</span>`).join('')
+      : '<span class="hint" style="margin:0">학생들이 각자 기기에서 빙고판을 풀면 실시간 순위가 올라와요!</span>'}</div>`;
+}
+
+function makeSoloRacePayload(S) {
+  const N = Math.min(4, boardN(S));
+  const qs = S.tiles.filter(t => t.q).map(t => ({
+    q: t.q.q,
+    a: t.q.a,
+    opts: t.q.opts ? [...t.q.opts] : null,
+    isOx: !!normalizeOX(t.q.a) && (!t.q.opts || t.q.opts.length === 2)
+  }));
+  return { size: N, questions: qs.slice(0, 25), tilePts: S.settings.tilePts || 10, bingoPts: S.settings.bingoPts || 30 };
+}
+
 export function closeHostLiveRoom() {
   if (!app.liveRoom) return;
   try { app.liveRoom.ch.send('room_closed', {}); } catch {}
   app.liveRoom.ch.close();
   app.liveRoom = null;
   refreshLiveHostUI();
+  refreshLiveRaceBoard();
   if (app.S && actions.renderBanner) actions.renderBanner();
 }
 
@@ -338,6 +376,8 @@ function startHostLiveRoom() {
     tileVotes: new Map(),
     qAnswers: new Map(),
     scores: new Map(),
+    raceProgress: new Map(),
+    soloRace: false,
     buzzes: [],
     qIndex: -1,
     lastGradedQ: -1,
@@ -379,6 +419,8 @@ function startHostLiveRoom() {
         room.students.set(who, { alias: who, avatar, teamIdx: tIdx, lastSeen: Date.now() });
         refreshLiveHostUI();
         broadcastLiveState();
+        if (room.scores.has(who)) room.ch.send('score_sync', { alias: who, ...room.scores.get(who) });
+        if (room.soloRace && S) room.ch.send('solo_race_start', makeSoloRacePayload(S));
         if (room.qIndex >= 0 && room.currentQPayload) room.ch.send('question', room.currentQPayload);
         if (room.cardVote && room.cardVote.active) {
           room.ch.send('card_vote_start', {
@@ -407,6 +449,8 @@ function startHostLiveRoom() {
         if (S && $('#screen-game').classList.contains('active') && actions.renderBanner) actions.renderBanner();
       } else if (ev === 'sync_req') {
         broadcastLiveState();
+        if (pl.alias && room.scores.has(who)) room.ch.send('score_sync', { alias: who, ...room.scores.get(who) });
+        if (room.soloRace && S) room.ch.send('solo_race_start', makeSoloRacePayload(S));
         if (room.qIndex >= 0 && room.currentQPayload) room.ch.send('question', room.currentQPayload);
         if (room.cardVote && room.cardVote.active) {
           room.ch.send('card_vote_start', {
@@ -417,6 +461,21 @@ function startHostLiveRoom() {
             count: room.cardVote.count
           });
         }
+      } else if (ev === 'solo_progress') {
+        const prev = room.raceProgress.get(who);
+        const rec = {
+          alias: who,
+          avatar: String(pl.avatar || room.students.get(who)?.avatar || '🦊').slice(0, 4),
+          tiles: Number(pl.tiles) || 0,
+          bingos: Number(pl.bingos) || 0,
+          score: Number(pl.score) || 0
+        };
+        room.raceProgress.set(who, rec);
+        if (rec.bingos > (prev?.bingos || 0)) {
+          sfx('bingo');
+          toast(`🎉 ${rec.avatar} ${rec.alias} 학생 ${rec.bingos}빙고 달성! (${rec.score}점)`);
+        }
+        refreshLiveRaceBoard();
       } else if (ev === 'tile_vote') {
         const idx = Number(pl.tile);
         if (Number.isInteger(idx) && idx >= 0 && idx < (S ? S.tiles.length : 25)) {
@@ -476,6 +535,7 @@ export function openHostLiveModal() {
       <div style="font-size:13px">학생 화면에서 <b>📡 실시간 방</b>을 누르거나 아래 QR을 스캔하세요</div>
     </div>
     <div class="opt-row" style="margin-top:8px"><label for="hl-buzzer">🔔 선착순 버저 모드<small>학생 폰에 ‘도전 버저!’ 버튼을 띄워 빠른 순위를 매겨요</small></label><input type="checkbox" id="hl-buzzer" ${app.S.settings.liveBuzzer ? 'checked' : ''}></div>
+    <div class="opt-row"><label for="hl-solo-race">🏁 전원 동시 개인 빙고 모드<small>학생 각자 폰에서 자기 빙고판을 풀고 실시간 순위를 겨뤄요</small></label><input type="checkbox" id="hl-solo-race" ${liveRoom.soloRace ? 'checked' : ''}></div>
     <div class="opt-row"><label for="hl-mute-react">🔕 응원 리액션 잠시 끄기<small>설명에 집중해야 할 때 학생 응원 버튼을 일시 정지해요</small></label><input type="checkbox" id="hl-mute-react" ${liveRoom.reactionsMuted ? 'checked' : ''}></div>
     <div id="hl-roster">${renderHostRosterHtml(liveRoom, app.S)}</div>
     <div class="share-qr-box">${qrSvg || ''}</div>
@@ -492,6 +552,18 @@ export function openHostLiveModal() {
     app.setup.settings.liveBuzzer = e.target.checked;
     saveSetup();
     broadcastLiveState();
+  };
+  $('#hl-solo-race').onchange = e => {
+    liveRoom.soloRace = e.target.checked;
+    if (liveRoom.soloRace) {
+      liveRoom.raceProgress.clear();
+      liveRoom.ch.send('solo_race_start', makeSoloRacePayload(app.S));
+      toast('🏁 전원 동시 개인 빙고를 시작했어요!');
+    } else {
+      liveRoom.ch.send('solo_race_end', {});
+      toast('👥 교실 팀 참여 모드로 돌아왔어요');
+    }
+    refreshLiveRaceBoard();
   };
   $('#hl-mute-react').onchange = e => {
     liveRoom.reactionsMuted = e.target.checked;
@@ -755,6 +827,82 @@ function renderLiveStudentScreen() {
   }
 
   clearStudentTimer();
+  if (sl.race && sl.race.active) {
+    const r = sl.race;
+    const activeQ = r.openIdx >= 0 ? r.tiles[r.openIdx] : null;
+    if (activeQ && activeQ.q) {
+      const qObj = activeQ.q;
+      const opts = qObj.isOx ? ['O', 'X'] : (Array.isArray(qObj.opts) ? qObj.opts : null);
+      stageEl.innerHTML = `
+        <div class="ls-my-turn-banner">🏁 내 개인 빙고 · ${r.openIdx + 1}번 칸 도전! (내 점수 ${r.score}점 · 빙고 ${r.bingos}줄)</div>
+        <div class="q-text" style="font-size:19px;padding:8px 4px 12px">${formatRichText(qObj.q)}</div>
+        ${opts ? `<div style="display:flex;flex-direction:column;gap:8px">${opts.map((o, k) => `<button type="button" class="live-opt-btn" data-ropt="${esc(o)}"><b>${qObj.isOx ? (o === 'O' ? '⭕' : '❌') : '①②③④⑤⑥'[k]}</b> ${formatRichText(o)}</button>`).join('')}</div>`
+          : `<form id="ls-race-sa" class="q-sa-form"><input id="ls-race-inp" placeholder="정답 입력" autocomplete="off"><button type="submit" class="pbtn gold">제출</button></form>`}
+        <div class="m-actions" style="margin-top:10px"><button type="button" class="pbtn sm white" id="ls-race-back">◀ 빙고판으로</button></div>`;
+      const gradeRace = ans => {
+        const ok = isAnswerMatch(ans, qObj.a, { isMc: !!opts, q: qObj.q });
+        if (ok) {
+          activeQ.claimed = true;
+          r.openIdx = -1;
+          const tilesCnt = r.tiles.filter(t => t.claimed).length;
+          const bingos = getLines(r.size).filter(line => line.every(idx => r.tiles[idx]?.claimed)).length;
+          const prevBingos = r.bingos;
+          r.bingos = bingos;
+          r.score = tilesCnt * r.tilePts + bingos * r.bingoPts;
+          sl.correct++;
+          sl.total++;
+          sl.streak++;
+          sl.maxStreak = Math.max(sl.maxStreak, sl.streak);
+          saveRecentLiveRoom(sl);
+          sl.ch.send('solo_progress', { alias: sl.alias, avatar: sl.avatar, tiles: tilesCnt, bingos, score: r.score });
+          sfx(bingos > prevBingos ? 'bingo' : 'correct');
+          vibrate(bingos > prevBingos ? [40, 30, 60] : 25);
+          if (bingos > prevBingos) confetti(50);
+          toast(bingos > prevBingos ? `🎯 ${bingos}빙고 완성! (+${r.bingoPts}점)` : '⭕ 정답! 칸을 차지했어요!');
+        } else {
+          sl.total++;
+          sl.streak = 0;
+          saveRecentLiveRoom(sl);
+          r.openIdx = -1;
+          sfx('wrong');
+          vibrate(60);
+          toast(`❌ 아쉬워요! 다시 도전해 보세요`);
+        }
+        renderLiveStudentScreen();
+      };
+      stageEl.querySelectorAll('[data-ropt]').forEach(b => b.onclick = () => gradeRace(b.dataset.ropt));
+      if ($('#ls-race-sa')) $('#ls-race-sa').onsubmit = e => { e.preventDefault(); const v = $('#ls-race-inp').value.trim(); if (v) gradeRace(v); };
+      $('#ls-race-back').onclick = () => { r.openIdx = -1; renderLiveStudentScreen(); };
+      return;
+    }
+    const tilesCnt = r.tiles.filter(t => t.claimed).length;
+    stageEl.innerHTML = `
+      <div class="ls-my-turn-banner">🏁 내 개인 빙고 레이스 · <b>${r.score}점</b> (🏳️${tilesCnt}칸 · 🎯${r.bingos}줄)</div>
+      <p class="hint" style="text-align:center;margin:4px 0 8px">원하는 번호 칸을 눌러 스스로 빙고를 완성해 보세요!</p>
+      <div class="live-grid" style="--ln:${r.size}">
+        ${r.tiles.map((t, idx) => `<button type="button" class="live-tile-btn ${t.claimed ? 'opened' : ''}" data-rtile="${idx}" ${t.claimed ? 'disabled' : ''}>${t.claimed ? esc(sl.avatar || '⭐') : (idx + 1)}</button>`).join('')}
+      </div>`;
+    stageEl.querySelectorAll('[data-rtile]').forEach(b => b.onclick = () => {
+      const idx = +b.dataset.rtile;
+      const t = r.tiles[idx];
+      if (!t || t.claimed) return;
+      if (!t.q) {
+        t.claimed = true;
+        const c = r.tiles.filter(x => x.claimed).length;
+        r.bingos = getLines(r.size).filter(l => l.every(k => r.tiles[k]?.claimed)).length;
+        r.score = c * r.tilePts + r.bingos * r.bingoPts;
+        sl.ch.send('solo_progress', { alias: sl.alias, avatar: sl.avatar, tiles: c, bingos: r.bingos, score: r.score });
+        sfx('gold');
+        toast('🍀 행운 칸! 바로 차지했어요!');
+      } else {
+        r.openIdx = idx;
+        sfx('open');
+      }
+      renderLiveStudentScreen();
+    });
+    return;
+  }
+
   if (sl.cardVote && sl.cardVote.active) {
     const cnt = sl.cardVote.count || 3;
     stageEl.innerHTML = `
@@ -808,7 +956,7 @@ function leaveStudentLiveRoom(keepRecent = false) {
   if (actions.refreshTitle) actions.refreshTitle();
 }
 
-function joinStudentLiveRoom(code, alias, avatar = '🦊', presetTeamIdx = -1) {
+function joinStudentLiveRoom(code, alias, avatar = '🦊', presetTeamIdx = -1, savedStats = null) {
   clearStudentTimer();
   stopSpeak();
   if (app.studentLive) app.studentLive.ch.close();
@@ -821,15 +969,16 @@ function joinStudentLiveRoom(code, alias, avatar = '🦊', presetTeamIdx = -1) {
     status: 'connecting',
     state: null,
     question: null,
+    race: null,
     cardVote: null,
     pickedCard: -1,
     votedTile: -1,
     pickedAns: '',
     buzzedQ: -1,
-    correct: 0,
-    total: 0,
-    streak: 0,
-    maxStreak: 0,
+    correct: Number(savedStats?.correct) || 0,
+    total: Number(savedStats?.total) || 0,
+    streak: Number(savedStats?.streak) || 0,
+    maxStreak: Number(savedStats?.maxStreak) || 0,
     qScale: 1,
     lastScoredQ: -1,
     lastResult: null,
@@ -843,13 +992,39 @@ function joinStudentLiveRoom(code, alias, avatar = '🦊', presetTeamIdx = -1) {
       renderLiveStudentScreen();
       if (st === 'connected') {
         sl.ch.send('student_join', { alias: sl.alias, avatar: sl.avatar, teamIdx: sl.teamIdx });
-        sl.ch.send('sync_req', {});
+        sl.ch.send('sync_req', { alias: sl.alias });
       }
     },
     onMessage(ev, pl) {
       if (ev === 'room_state') {
         sl.state = pl;
         sl.votedTile = -1;
+        renderLiveStudentScreen();
+      } else if (ev === 'score_sync' && pl.alias === sl.alias) {
+        sl.correct = Math.max(sl.correct, Number(pl.correct) || 0);
+        sl.total = Math.max(sl.total, Number(pl.total) || 0);
+        sl.streak = Number(pl.streak) || sl.streak;
+        sl.maxStreak = Math.max(sl.maxStreak, Number(pl.maxStreak) || 0);
+        saveRecentLiveRoom(sl);
+        renderLiveStudentScreen();
+      } else if (ev === 'solo_race_start') {
+        const N = [3, 4].includes(pl.size) ? pl.size : 3;
+        const pool = shuffle([...(pl.questions || [])]).map(q => ({ ...q, opts: Array.isArray(q.opts) ? shuffle([...q.opts]) : null }));
+        sl.race = {
+          active: true,
+          size: N,
+          tilePts: pl.tilePts || 10,
+          bingoPts: pl.bingoPts || 30,
+          openIdx: -1,
+          bingos: 0,
+          score: 0,
+          tiles: Array.from({ length: N * N }, (_, k) => ({ q: pool[k] || null, claimed: false }))
+        };
+        sfx('fanfare');
+        toast('🏁 개인전 동시 빙고가 시작됐어요!');
+        renderLiveStudentScreen();
+      } else if (ev === 'solo_race_end') {
+        sl.race = null;
         renderLiveStudentScreen();
       } else if (ev === 'question') {
         sl.question = pl;
@@ -879,6 +1054,7 @@ function joinStudentLiveRoom(code, alias, avatar = '🦊', presetTeamIdx = -1) {
               sfx('wrong');
               vibrate(70);
             }
+            saveRecentLiveRoom(sl);
           }
         }
         sl.lastResult = { qIndex: pl.qIndex, correctAnswer: pl.correctAnswer || '', answered, mineOk };
@@ -941,7 +1117,7 @@ export function openLiveJoinModal(prefillCode = '') {
   if ($('#lj-resume') && recent) {
     $('#lj-resume').onclick = () => {
       closeModal();
-      joinStudentLiveRoom(recent.code, recent.alias, recent.avatar || '🦊', recent.teamIdx ?? -1);
+      joinStudentLiveRoom(recent.code, recent.alias, recent.avatar || '🦊', recent.teamIdx ?? -1, recent);
     };
   }
   const syncAvatarBtns = () => {
@@ -990,13 +1166,14 @@ export function initLive() {
   actions.broadcastLiveCardVoteEnd = broadcastLiveCardVoteEnd;
   actions.refreshLiveCardVoteUI = refreshLiveCardVoteUI;
   actions.refreshLiveHostUI = refreshLiveHostUI;
+  actions.refreshLiveRaceBoard = refreshLiveRaceBoard;
   actions.getTopTileVote = getTopTileVote;
   actions.getLiveMvpList = getLiveMvpList;
   actions.getRecentLiveRoom = loadRecentLiveRoom;
   actions.resumeRecentLiveRoom = () => {
     const recent = loadRecentLiveRoom();
     if (!recent) return false;
-    joinStudentLiveRoom(recent.code, recent.alias, recent.avatar || '🦊', recent.teamIdx ?? -1);
+    joinStudentLiveRoom(recent.code, recent.alias, recent.avatar || '🦊', recent.teamIdx ?? -1, recent);
     return true;
   };
   $('#ls-exit').onclick = () => leaveStudentLiveRoom(false);

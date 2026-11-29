@@ -1,10 +1,10 @@
 import { AI_CONF } from '../data/sets.js';
 import { serializeQuestions, formatRichText } from '../core/questions.js';
-import { boardN, tileCount, bingoCount, score, computeStanding, computeAwards, computeSetStars } from '../core/engine.js';
-import { store, savedSets, getSet, loadSoloStats, recordSetMastery, recordLearningSession } from '../utils/storage.js';
+import { boardN, tileCount, bingoCount, score, computeStanding, computeAwards, computeSetStars, isCoopBossMode } from '../core/engine.js';
+import { store, savedSets, getSet, loadSoloStats, recordSetMastery, recordLearningSession, updateDailyQuestProgress } from '../utils/storage.js';
 import { sfx, ac } from '../utils/audio.js';
 import { submitReviewResult } from '../utils/cloud.js';
-import { exportResultCardPng } from '../utils/exportCard.js';
+import { exportResultCardPng, exportStudyCertPng } from '../utils/exportCard.js';
 import { hydrateImages } from '../utils/imageStore.js';
 import { printQuestionSheet } from './print.js';
 import { $, esc, app, actions, show, toast, announce, confetti, recordSoloResult, soloStatsHTML, openModal, closeModal, saveGame, renderImgTag } from './shared.js';
@@ -54,6 +54,7 @@ export async function gameOver(reason) {
   S.over = true;
   S.pending = null;
   S.phase = null;
+  if (actions.stopGameClock) actions.stopGameClock();
   closeModal();
 
   if (!S.learnRecorded) {
@@ -65,6 +66,7 @@ export async function gameOver(reason) {
     const wSum = humans.reduce((s, t) => s + (t.stats?.wrong || 0), 0);
     const mBingo = humans.reduce((m, t) => Math.max(m, t.stats?.maxBingo || 0), 0);
     recordLearningSession({ subject: subj, correct: cSum, wrong: wSum, maxBingo: mBingo, weakCleared: S.weakCleared || 0 });
+    updateDailyQuestProgress({ gameCompleted: true, subject: subj });
   }
 
   if (S.settings.playMode === 'solo' && !S.statRecorded) {
@@ -93,7 +95,12 @@ export function showResult() {
   $('#r-hof-save').disabled = !!S.hofSaved;
   $('#r-hof-save').textContent = S.hofSaved ? '✅ 명예의 전당 기록됨' : '🏆 명예의 전당 기록';
 
-  if (S.settings.playMode === 'solo' && S.teams.length === 2) {
+  if (isCoopBossMode(S)) {
+    const bossDead = S.boss.hp <= 0 || rank(0) < rank(1);
+    $('#res-headline').textContent = bossDead ? `🎉 대승리! ${S.boss.emoji} ${S.boss.name} 격파!` : `${S.boss.emoji} 보스 생존 (남은 HP ${S.boss.hp}) · 다시 도전!`;
+    soloEl.innerHTML = `<span>🤝 우리 반 점수 <b>${scores[0]}점</b></span><span>❤️ 보스 남은 HP <b>${S.boss.hp}/${S.boss.maxHp}</b></span>`;
+    soloEl.classList.remove('hidden');
+  } else if (S.settings.playMode === 'solo' && S.teams.length === 2) {
     const hRank = rank(0);
     const aRank = rank(1);
     $('#res-headline').textContent = hRank < aRank ? '🎉 승리! PC를 이겼어요!' : hRank === aRank ? '🤝 무승부! 막상막하 승부!' : '🤖 PC 승리! 다시 도전해요!';
@@ -105,6 +112,8 @@ export function showResult() {
     $('#res-headline').textContent = '🏆 최종 결과';
     soloEl.classList.add('hidden');
   }
+  const certBtn = $('#r-export-cert');
+  if (certBtn) certBtn.classList.toggle('hidden', !(S.settings.playMode === 'solo' || isCoopBossMode(S)));
   const podOrder = order.length >= 3 ? [order[1], order[0], order[2], ...order.slice(3)] : [order[1], order[0]];
   const H = { 1: 220, 2: 165, 3: 120, 4: 92, 5: 76, 6: 66 };
   const M = { 1: '🥇', 2: '🥈', 3: '🥉', 4: '🎖️', 5: '🎖️', 6: '🎖️' };
@@ -267,6 +276,29 @@ export function initResult() {
       });
       sfx('coin');
       toast('🖼️ 결과 카드 이미지를 저장했어요!');
+    };
+  }
+  if ($('#r-export-cert')) {
+    $('#r-export-cert').onclick = () => {
+      const S = app.S;
+      if (!S || !S.teams[0]) return;
+      const { rank } = computeStanding(S);
+      const h = S.teams[0];
+      const st = h.stats || {};
+      const won = isCoopBossMode(S) ? (S.boss.hp <= 0 || rank(0) < rank(1)) : rank(0) < rank(1);
+      const stars = computeSetStars(won, st.correct || 0, st.wrong || 0) || 1;
+      const ok = exportStudyCertPng({
+        studentName: `${h.emoji} ${h.name}`,
+        setName: S.setName || '빙고 퀴즈',
+        score: score(S, 0),
+        correct: st.correct || 0,
+        wrong: st.wrong || 0,
+        stars,
+        maxCombo: st.maxCombo || h.combo || 0,
+        won,
+        playMode: S.settings.playMode
+      });
+      if (ok) { sfx('coin'); toast('📜 복습 완료 인증서를 PNG로 저장했어요!'); }
     };
   }
 }

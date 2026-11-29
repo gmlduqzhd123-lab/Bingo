@@ -42,6 +42,73 @@ function splitCsvLine(line) {
   return out.filter(Boolean);
 }
 
+function splitCsvRowKeepEmpty(line) {
+  const out = [];
+  let cur = '';
+  let inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+      else inQ = !inQ;
+    } else if (ch === ',' && !inQ) {
+      out.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+export function importExternalQuestions(rawText) {
+  const lines = String(rawText || '').replace(/^\uFEFF/, '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  if (!lines.length) return { text: '', format: 'none', count: 0 };
+
+  const firstDelim = lines[0].includes('\t') ? '\t' : (lines[0].includes(',') && !lines[0].includes('|') ? ',' : '');
+  if (!firstDelim) return { text: String(rawText || ''), format: 'native', count: parseQuestions(rawText).list.length };
+
+  const splitRow = l => (firstDelim === '\t' ? l.split('\t').map(x => x.trim()) : splitCsvRowKeepEmpty(l));
+  const head = splitRow(lines[0]).map(x => x.toLowerCase());
+  const isKahootHeader = head.some(c => c.includes('question')) && head.some(c => c.includes('answer 1') || c.includes('answer1'));
+
+  if (isKahootHeader) {
+    const qCol = Math.max(0, head.findIndex(c => c.includes('question')));
+    const a1Col = head.findIndex(c => c.includes('answer 1') || c.includes('answer1'));
+    const aCols = [a1Col, a1Col + 1, a1Col + 2, a1Col + 3].filter(idx => idx >= 0);
+    const corCol = head.findIndex(c => c.includes('correct'));
+    const converted = [];
+    for (let i = 1; i < lines.length; i++) {
+      const cols = splitRow(lines[i]);
+      const q = (cols[qCol] || '').trim();
+      if (!q) continue;
+      const ansList = aCols.map(idx => (cols[idx] || '').trim());
+      const corRaw = String(cols[corCol] || '1').trim();
+      const corNum = Number((corRaw.match(/[1-4]/) || ['1'])[0]);
+      const correct = ansList[corNum - 1] || ansList.find(Boolean) || '';
+      if (!correct) continue;
+      const wrongs = ansList.filter((a, idx) => a && idx !== corNum - 1 && a !== correct);
+      converted.push([q, correct, ...wrongs].join(' | '));
+    }
+    if (converted.length) return { text: converted.join('\n'), format: 'kahoot', count: converted.length };
+  }
+
+  // ClassCard / Quizlet 2-col TSV/CSV (Term \t Definition or 단어 \t 뜻)
+  const isClassCardHeader = /^(단어|용어|앞면|term|word|english|질문|question)$/i.test(head[0] || '') && head.length >= 2;
+  if (isClassCardHeader || (firstDelim === '\t' && lines.every(l => l.split('\t').length === 2))) {
+    const startIdx = isClassCardHeader ? 1 : 0;
+    const converted = [];
+    for (let i = startIdx; i < lines.length; i++) {
+      const cols = splitRow(lines[i]).filter(Boolean);
+      if (cols.length >= 2) converted.push(cols.join(' | '));
+    }
+    if (converted.length) return { text: converted.join('\n'), format: 'classcard', count: converted.length };
+  }
+
+  return { text: String(rawText || ''), format: 'native', count: parseQuestions(rawText).list.length };
+}
+
 export function parseQuestions(text) {
   const list = [];
   const errors = [];
@@ -65,7 +132,7 @@ export function parseQuestions(text) {
       }
     }
 
-    if (parts.length && /^(문제|질문)$/.test(parts[0])) return;
+    if (parts.length && /^(문제|질문|단어|용어|question|term)$/i.test(parts[0])) return;
 
     let explain = '';
     let img = '';
@@ -116,13 +183,23 @@ export function parseQuestions(text) {
       return;
     }
     parts[0] = parts[0].replace(/^(?:[-*•]\s*|\d+\s*[.)]\s*|Q\s*\d*\s*[.:)]\s*|문제\s*\d+\s*[.:)]\s*)/i, '').trim();
-    const [q, a, ...wrong] = parts;
+    const [q, rawA, ...wrong] = parts;
     if (!q) {
       errors.push({ line: i + 1, msg: `${i + 1}번째 줄: 문제가 비어 있어요` });
       return;
     }
-    const opts = wrong.length ? [a, ...wrong.filter(w => w !== a)].slice(0, 6) : null;
-    list.push({ q, a, opts: opts && opts.length > 1 ? opts : null, explain, img, listen, pts, diff });
+    let a = rawA;
+    let orderItems = null;
+    const om = String(rawA || '').match(/^(?:순서|배열|order)\s*[:：]\s*(.+)$/i);
+    if (om) {
+      const seq = om[1].split(/\s*(?:>|→|->)\s*/).map(s => s.trim()).filter(Boolean);
+      if (seq.length >= 2) {
+        orderItems = seq.slice(0, 6);
+        a = orderItems.join(' → ');
+      }
+    }
+    const opts = !orderItems && wrong.length ? [a, ...wrong.filter(w => w !== a)].slice(0, 6) : null;
+    list.push({ q, a, opts: opts && opts.length > 1 ? opts : null, orderItems, explain, img, listen, pts, diff });
   });
   return { list, errors };
 }
@@ -184,8 +261,11 @@ export function cleanupQuestionsText(rawText) {
 export function serializeQuestions(list) {
   const clean = s => String(s || '').replace(/\r?\n/g, ' ').replace(/\|/g, '｜').trim();
   return list.map(item => {
-    const cols = [clean(item.q), clean(item.a)];
-    if (item.opts && item.opts.length > 1) cols.push(...item.opts.slice(1).map(clean).filter(Boolean));
+    const ansCol = Array.isArray(item.orderItems) && item.orderItems.length >= 2
+      ? '순서: ' + item.orderItems.map(clean).join(' > ')
+      : clean(item.a);
+    const cols = [clean(item.q), ansCol];
+    if (!item.orderItems && item.opts && item.opts.length > 1) cols.push(...item.opts.slice(1).map(clean).filter(Boolean));
     if (item.listen && String(item.listen).trim()) {
       cols.push(item.listen === 'auto' ? '듣기' : '듣기: ' + clean(item.listen));
     }

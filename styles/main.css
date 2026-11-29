@@ -973,6 +973,60 @@ body[data-theme="chalkboard"] .solo-guide-card{background:rgba(56,189,248,.16);b
   .solo-guide-card{font-size:12px;padding:5px 9px}
 }
 
+/* 고도화 10대 기능 스타일 (타임어택·보스전·순서문제·플래시카드·일일퀘스트·꾸미기·색약고대비·레이스) */
+img.q-img{cursor:zoom-in}
+.game-clock{background:#0f172a;color:#fde047;border:2px solid #f59e0b;border-radius:999px;padding:3px 10px;font-weight:900;font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.game-clock.urgent{background:#991b1b;color:#fff;border-color:#fca5a5;animation:urgentPulse .65s infinite}
+.boss-hp-bar{width:min(94vw,540px);background:var(--panel-bg);border:3px solid #b91c1c;border-radius:14px;padding:7px 12px;box-shadow:0 4px 0 rgba(185,28,28,.35)}
+.boss-hp-head{display:flex;justify-content:space-between;align-items:center;font-size:14.5px;font-weight:900;margin-bottom:5px;gap:8px}
+.boss-hp-track{height:14px;border-radius:999px;background:#fee2e2;border:2px solid var(--ink);overflow:hidden}
+.boss-hp-fill{height:100%;background:linear-gradient(90deg,#ef4444,#f97316);transition:width .35s ease}
+.live-race-board{width:min(94vw,640px);background:#ecfdf5;border:2.5px solid #16a34a;color:#14532d;border-radius:12px;padding:6px 12px;text-align:center}
+.lrb-title{font-size:13px;font-weight:900;margin-bottom:4px}
+.lrb-chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.lrb-chip{background:#fff;border:1.5px solid #16a34a;border-radius:999px;padding:2px 9px;font-size:12.5px;font-weight:800;color:#14532d}
+.q-order-wrap{display:flex;flex-direction:column;gap:10px;margin:8px 0}
+.q-order-slots{min-height:56px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;padding:10px;border:3px dashed var(--gold-d);border-radius:12px;background:var(--soft-bg)}
+.q-order-slot{border:2.5px solid #16a34a;background:#dcfce7;color:#14532d;border-radius:10px;padding:7px 12px;font-size:16px;font-weight:800}
+.q-order-pool{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.q-order-chip{border:3px solid var(--ink);background:var(--card-bg);color:var(--tx);border-radius:11px;padding:9px 14px;font-size:17px;font-weight:800;box-shadow:0 3px 0 var(--ink)}
+.q-order-chip.used{opacity:.35;text-decoration:line-through;box-shadow:none}
+.q-order-ctrl{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.fc-stage{perspective:1200px;margin:14px 0}
+.fc-card{width:100%;min-height:220px;border:none;background:none;padding:0;display:block}
+.fc-inner{position:relative;width:100%;min-height:220px;transition:transform .5s;transform-style:preserve-3d}
+.fc-card.flipped .fc-inner{transform:rotateY(180deg)}
+.fc-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:4px solid var(--ink);border-radius:16px;padding:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;box-shadow:0 6px 0 var(--ink);background:var(--card-bg);color:var(--tx)}
+.fc-back{transform:rotateY(180deg);background:#fffbeb;color:#1f160c}
+.fc-tag{font-size:12px;font-weight:900;padding:2px 10px;border-radius:999px;background:#e0f2fe;color:#0369a1;border:1.5px solid #38bdf8}
+.fc-tag.ok{background:#dcfce7;color:#15803d;border-color:#22c55e}
+.fc-q{font-size:clamp(18px,2.8vw,24px);font-weight:900;line-height:1.4;word-break:keep-all}
+.fc-a{font-size:clamp(20px,3vw,28px);font-weight:900;color:#b45309;word-break:keep-all}
+.fc-ex{font-size:14px;font-weight:700;color:#1e40af;background:#eef6ff;padding:6px 10px;border-radius:8px}
+.fc-controls{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+.dq-list{display:flex;flex-direction:column;gap:6px}
+.dq-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 11px;border-radius:10px;background:var(--card-bg);border:2px solid var(--border-soft);font-size:13.5px;font-weight:800}
+.dq-item.done{background:#dcfce7;border-color:#16a34a;color:#14532d}
+.cos-grid{display:flex;gap:6px;flex-wrap:wrap}
+.cos-chip{border:2px solid var(--border-soft);background:var(--card-bg);color:var(--tx);border-radius:10px;padding:6px 10px;font-size:12.5px;font-weight:800}
+.cos-chip.on{background:var(--gold);color:#1f160c;border-color:var(--ink);box-shadow:0 2px 0 var(--ink)}
+.cos-chip.locked{opacity:.52;cursor:not-allowed}
+.cos-title-pill{display:inline-flex;align-items:center;padding:1px 8px;border-radius:999px;background:#fef3c7;border:1.5px solid #d97706;color:#78350f;font-size:12px;font-weight:900}
+.frame-gold{box-shadow:0 0 0 4px #facc15,0 6px 0 #b45309!important}
+.frame-fire{box-shadow:0 0 0 4px #fb923c,0 0 18px rgba(249,115,22,.65),0 6px 0 #9a3412!important}
+.frame-rainbow{box-shadow:0 0 0 4px #a855f7,0 0 18px rgba(56,189,248,.65),0 6px 0 #1d4ed8!important}
+.sh-pin-box{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:8px;padding-top:8px;border-top:1.5px dashed rgba(37,99,235,.35)}
+.sh-pin-box input{flex:1 1 160px;min-width:0;padding:6px 10px;font-size:13px}
+body.cb-mode .tile.owned{outline:3px solid #fff;outline-offset:-5px}
+body[data-theme="space"] .dq-item.done,
+body[data-theme="chalkboard"] .dq-item.done{background:rgba(34,197,94,.22);border-color:#4ade80;color:#dcfce7}
+body[data-theme="space"] .live-race-board,
+body[data-theme="chalkboard"] .live-race-board{background:rgba(34,197,94,.18);border-color:#4ade80;color:#dcfce7}
+body[data-theme="space"] .fc-back,
+body[data-theme="chalkboard"] .fc-back{background:#1e293b;color:#fef3c7}
+body[data-theme="space"] .fc-a,
+body[data-theme="chalkboard"] .fc-a{color:#fde047}
+
 /* 애니메이션 줄이기 */
 body.reduce-motion .rk.first .e,
 body.reduce-motion .title-blocks .tile,

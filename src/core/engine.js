@@ -247,3 +247,88 @@ export function isCatchupEligible(S, teamIdx) {
   const maxS = Math.max(...scores);
   return maxS - (scores[teamIdx] || 0) >= 30;
 }
+
+export function isCoopBossMode(S) {
+  return !!(S && S.settings && S.settings.playMode === 'coop' && S.boss);
+}
+
+export function applyBossDamage(S, dmg) {
+  if (!isCoopBossMode(S)) return { dealt: 0, defeated: false, hp: 0 };
+  const amount = Math.max(0, Math.round(Number(dmg) || 0));
+  S.boss.hp = Math.max(0, (Number(S.boss.hp) || 0) - amount);
+  return { dealt: amount, defeated: S.boss.hp <= 0, hp: S.boss.hp };
+}
+
+export function createLiveSimRoom(code = 'TEST01') {
+  return {
+    code,
+    students: new Map(),
+    tileVotes: new Map(),
+    qAnswers: new Map(),
+    scores: new Map(),
+    raceProgress: new Map(),
+    cardVote: null,
+    qIndex: -1,
+    lastGradedQ: -1,
+    currentQPayload: null,
+    reactionsMuted: false
+  };
+}
+
+export function reduceLiveSimEvent(room, ev, pl = {}, { matchFn = null } = {}) {
+  const who = String(pl.alias || '학생').slice(0, 16);
+  if (ev === 'student_join') {
+    const prev = room.students.get(who);
+    room.students.set(who, { alias: who, avatar: pl.avatar || prev?.avatar || '🦊', teamIdx: pl.teamIdx ?? prev?.teamIdx ?? -1 });
+    return { syncScore: room.scores.get(who) || null };
+  }
+  if (ev === 'student_leave') {
+    room.students.delete(who);
+    room.tileVotes.delete(who);
+    room.qAnswers.delete(who);
+    return { left: who };
+  }
+  if (ev === 'tile_vote') {
+    room.tileVotes.set(who, Number(pl.tile));
+    return { voted: Number(pl.tile) };
+  }
+  if (ev === 'question') {
+    room.qIndex = pl.qIndex;
+    room.currentQPayload = pl;
+    room.qAnswers.clear();
+    return { qIndex: pl.qIndex };
+  }
+  if (ev === 'q_answer' && pl.qIndex === room.qIndex) {
+    room.qAnswers.set(who, { answer: String(pl.answer || ''), teamIdx: Number(pl.teamIdx ?? -1) });
+    return { answerCount: room.qAnswers.size };
+  }
+  if (ev === 'question_result' && room.lastGradedQ !== pl.qIndex) {
+    room.lastGradedQ = pl.qIndex;
+    for (const [stu, rec] of room.qAnswers.entries()) {
+      const info = room.students.get(stu);
+      const sc = room.scores.get(stu) || { alias: stu, avatar: info?.avatar || '🦊', correct: 0, total: 0, streak: 0, maxStreak: 0 };
+      const ok = matchFn ? !!matchFn(rec.answer, pl.correctAnswer, room.currentQPayload) : rec.answer === pl.correctAnswer;
+      sc.total++;
+      if (ok) { sc.correct++; sc.streak++; sc.maxStreak = Math.max(sc.maxStreak, sc.streak); }
+      else sc.streak = 0;
+      room.scores.set(stu, sc);
+    }
+    return { graded: room.qAnswers.size };
+  }
+  if (ev === 'card_vote_start') {
+    room.cardVote = { active: true, count: pl.count || 3, votes: new Map() };
+    return { cardVoteActive: true };
+  }
+  if (ev === 'card_vote' && room.cardVote?.active) {
+    room.cardVote.votes.set(who, Number(pl.cardIdx));
+    return { cardVotes: room.cardVote.votes.size };
+  }
+  if (ev === 'solo_progress') {
+    const prev = room.raceProgress.get(who);
+    const next = { alias: who, avatar: pl.avatar || '🦊', tiles: Number(pl.tiles) || 0, bingos: Number(pl.bingos) || 0, score: Number(pl.score) || 0 };
+    const newBingo = next.bingos > (prev?.bingos || 0);
+    room.raceProgress.set(who, next);
+    return { newBingo, progress: next };
+  }
+  return {};
+}

@@ -144,4 +144,50 @@ for (const file of walkJs(path.join(root, 'src'))) {
 const gameJs = fs.readFileSync(path.join(root, 'src/ui/game.js'), 'utf8');
 assert(/import\s*\{[^}]*\bopenModal\b[^}]*\}\s*from\s*['"]\.\/shared\.js['"]/.test(gameJs), 'game.js must import openModal');
 
-console.log('단위 테스트 통과: CORE 34종·세트 10종·OX/듣기/차등배점·SRS/스트릭/프로파일·재연결 백오프·정적 UI 무결성 정상');
+// 9. Order questions & Kahoot/ClassCard external import
+const { importExternalQuestions } = await import('../src/core/questions.js');
+const ordParsed = parseQuestions('식물 자람 순서? | 순서: 씨앗 > 싹 > 줄기 > 꽃 | 해설: 자연 순서').list[0];
+assert.deepEqual(ordParsed.orderItems, ['씨앗', '싹', '줄기', '꽃']);
+assert(serializeQuestions([ordParsed]).includes('순서: 씨앗 > 싹 > 줄기 > 꽃'));
+
+const kahootCsv = 'Question,Answer 1,Answer 2,Answer 3,Answer 4,Time limit,Correct answer(s)\n"Capital of Korea?",Busan,Seoul,Daegu,Incheon,20,2';
+const kRes = importExternalQuestions(kahootCsv);
+assert.equal(kRes.format, 'kahoot');
+assert.equal(kRes.count, 1);
+const kParsed = parseQuestions(kRes.text).list[0];
+assert.equal(kParsed.a, 'Seoul');
+assert.equal(kParsed.opts.length, 4);
+
+const ccTsv = '단어\t뜻\napple\t사과\nbanana\t바나나';
+const ccRes = importExternalQuestions(ccTsv);
+assert.equal(ccRes.format, 'classcard');
+assert.equal(ccRes.count, 2);
+
+// 10. Co-op Boss HP, Daily Quests, Cosmetics & Live Room Simulation
+const { isCoopBossMode, applyBossDamage, createLiveSimRoom, reduceLiveSimEvent } = await import('../src/core/engine.js');
+const bossState = { settings: { playMode: 'coop' }, boss: { name: '퀴즈 드래곤', hp: 50, maxHp: 100 } };
+assert(isCoopBossMode(bossState));
+assert.equal(applyBossDamage(bossState, 20).hp, 30);
+assert.equal(applyBossDamage(bossState, 40).defeated, true);
+
+storage.updateDailyQuestProgress({ solved: 5, gameCompleted: true, subject: '과학', weakCleared: 1 }, '2026-11-29');
+const dqs = storage.getDailyQuestList('2026-11-29');
+assert(dqs.every(q => q.done), 'All 3 daily quests should be done');
+const cos = storage.computeProfileCosmetics({ wins: 1, maxStreak: 2 }, { gamesPlayed: 2, totalCorrect: 20, totalWrong: 2, maxBingoSingle: 3, days: ['2026-11-27', '2026-11-28', '2026-11-29'], subjects: { 과학: {}, 수학: {}, 국어: {} } });
+assert(cos.frames.find(f => f.id === 'gold').unlocked);
+
+const sim = createLiveSimRoom('SIM001');
+reduceLiveSimEvent(sim, 'student_join', { alias: '민수', avatar: '🦊', teamIdx: 0 });
+reduceLiveSimEvent(sim, 'tile_vote', { alias: '민수', tile: 4 });
+reduceLiveSimEvent(sim, 'question', { qIndex: 4, isMc: true, opts: ['O', 'X'] });
+reduceLiveSimEvent(sim, 'q_answer', { alias: '민수', qIndex: 4, answer: 'O', teamIdx: 0 });
+reduceLiveSimEvent(sim, 'question_result', { qIndex: 4, correctAnswer: '참' }, { matchFn: (p, a) => normalizeOX(p) === normalizeOX(a) });
+const rejoin = reduceLiveSimEvent(sim, 'student_join', { alias: '민수', avatar: '🦊', teamIdx: 0 });
+assert.equal(rejoin.syncScore.correct, 1);
+assert.equal(rejoin.syncScore.streak, 1);
+reduceLiveSimEvent(sim, 'card_vote_start', { count: 3 });
+assert.equal(reduceLiveSimEvent(sim, 'card_vote', { alias: '민수', cardIdx: 1 }).cardVotes, 1);
+const raceRes = reduceLiveSimEvent(sim, 'solo_progress', { alias: '민수', tiles: 3, bingos: 1, score: 60 });
+assert.equal(raceRes.newBingo, true);
+
+console.log('단위 테스트 통과: CORE 34종·세트 10종·순서/카훗임포트·보스전·퀘스트·실시간 시뮬레이션·정적 UI 무결성 정상');

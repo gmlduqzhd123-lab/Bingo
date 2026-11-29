@@ -1,4 +1,4 @@
-import { isSafeImageUrl, parseQuestions, serializeQuestions, cleanupQuestionsText, getSpeechSpec, formatRichText } from '../core/questions.js';
+import { isSafeImageUrl, parseQuestions, serializeQuestions, cleanupQuestionsText, importExternalQuestions, getSpeechSpec, formatRichText } from '../core/questions.js';
 import { shuffle } from '../core/engine.js';
 import {
   store,
@@ -12,7 +12,7 @@ import {
   getStorageUsage
 } from '../utils/storage.js';
 import { encodeSetShare, makeQRSvg } from '../utils/qr.js';
-import { uploadSharedSet, publishToPublicLibrary } from '../utils/cloud.js';
+import { uploadSharedSet, updateSharedSet, publishToPublicLibrary } from '../utils/cloud.js';
 import { compressImageFile } from '../utils/image.js';
 import { saveImageToIdb, hydrateImages, getIdbUsage, inlineIdbImagesInText } from '../utils/imageStore.js';
 import { sfx, speakText, isTtsSupported } from '../utils/audio.js';
@@ -423,6 +423,8 @@ async function openShareModal(name, rawText, count, forceNew = false) {
   }
 
   let mode = cloudResult ? 'cloud' : 'offline';
+  const curEditingSet = editingId ? savedSets().find(s => s.id === editingId) : null;
+  const existingCode = curEditingSet?.shareCode || cloudResult?.code || '';
   const renderShareBody = () => {
     const activeUrl = mode === 'cloud' && cloudResult ? cloudResult.shareUrl : offlineUrl;
     const qrSvg = makeQRSvg(activeUrl);
@@ -436,13 +438,18 @@ async function openShareModal(name, rawText, count, forceNew = false) {
       </div>
       ${mode === 'cloud' && cloudResult ? `
         <div class="cloud-code-box">
-          <div style="font-size:13px;font-weight:800">${reused ? '같은 내용의 기존 코드를 재사용했어요 · ' : ''}학생이 ‘코드 문제’에 입력하거나 QR을 찍으세요</div>
+          <div style="font-size:13px;font-weight:800">${reused ? '같은 내용의 기존 코드를 재사용했어요 · ' : ''}학생이 ‘선생님 코드’에 입력하거나 QR을 찍으세요</div>
           <div class="cloud-code-val">${esc(cloudResult.code)}</div>
           <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px">
             <button type="button" class="pbtn sm gold" id="sh-copy-code">📋 코드 복사</button>
             <button type="button" class="pbtn sm blue" id="sh-analytics">📊 학급 복습 현황</button>
             <button type="button" class="pbtn sm white" id="sh-new-code">🔄 새 코드 발급</button>
           </div>
+          ${existingCode ? `<div class="sh-pin-box">
+            <input type="password" id="sh-edit-pin" class="ed-field" maxlength="12" placeholder="수정 PIN (선택 · 코드 유지 업데이트용)">
+            <button type="button" class="pbtn sm ok" id="sh-pin-new">🔑 PIN 새 코드</button>
+            <button type="button" class="pbtn sm white" id="sh-pin-upd">✏️ 기존 코드(${esc(existingCode)}) 덮어쓰기</button>
+          </div>` : ''}
         </div>` : (cloudError ? `<div class="set-info warn" style="margin:6px 0">${esc(cloudError)}</div>` : '')}
       <div class="share-qr-box">
         ${qrSvg ? `<button type="button" class="share-qr-btn" id="sh-qr-zoom" title="눌러서 크게 보기">${qrSvg}</button>`
@@ -473,6 +480,43 @@ async function openShareModal(name, rawText, count, forceNew = false) {
       $('#sh-analytics').onclick = () => actions.openAnalyticsModal(cloudResult.code, name);
     }
     if ($('#sh-new-code')) $('#sh-new-code').onclick = () => openShareModal(name, text, count, true);
+    if ($('#sh-pin-new')) {
+      $('#sh-pin-new').onclick = async () => {
+        const pin = ($('#sh-edit-pin')?.value || '').trim();
+        if (!pin) { toast('먼저 수정 PIN(4자리 등)을 입력해 주세요'); $('#sh-edit-pin')?.focus(); return; }
+        try {
+          cloudResult = await uploadSharedSet(name, text, count, baseUrl, pin);
+          reused = false;
+          saveMyCloudCode({ code: cloudResult.code, title: name, count, contentHash: hashSetContent(name, text) });
+          if (editingId) {
+            const sets = savedSets();
+            const cur = sets.find(s => s.id === editingId);
+            if (cur) { cur.shareCode = cloudResult.code; store('bq_sets', sets); renderSetList(); }
+          }
+          sfx('coin');
+          toast(`🔑 수정 PIN이 적용된 코드 ${cloudResult.code} 발급 완료!`);
+          renderShareBody();
+        } catch {
+          toast('⚠️ 새 코드 발급에 실패했어요');
+        }
+      };
+    }
+    if ($('#sh-pin-upd') && existingCode) {
+      $('#sh-pin-upd').onclick = async () => {
+        const pin = ($('#sh-edit-pin')?.value || '').trim();
+        if (!pin) { toast('등록 시 설정한 수정 PIN을 입력해 주세요'); $('#sh-edit-pin')?.focus(); return; }
+        const res = await updateSharedSet(existingCode, name, text, count, pin);
+        if (res.ok) {
+          saveMyCloudCode({ code: existingCode, title: name, count, contentHash: hashSetContent(name, text) });
+          sfx('coin');
+          toast(`✅ 코드 ${existingCode} 내용을 최신 문제로 업데이트했어요!`);
+        } else if (res.reason === 'RPC_MISSING') {
+          toast('⚠️ DB에 코드 유지 수정 SQL(20261129)이 적용되지 않아 새 코드 발급을 이용해 주세요');
+        } else {
+          toast('⚠️ 수정 PIN이 다르거나 업데이트 권한이 없어요');
+        }
+      };
+    }
     $('#sh-publish').onclick = () => openPublishLibraryModal(name, text, count);
     $('#sh-copy').onclick = async () => {
       try { await navigator.clipboard.writeText(activeUrl); toast('📋 공유 링크를 복사했어요!'); }
@@ -801,20 +845,26 @@ export function initEditor() {
       if (!clip || !clip.trim()) { toast('클립보드가 비어 있어요'); return; }
       if ($('#ed-text').value.trim() && !(await confirmModal({ title: '클립보드 내용으로 바꿀까요?', desc: '지금 입력되어 있는 문제 대신 클립보드 내용을 넣습니다.' }))) return;
       setEditorMode('text');
-      $('#ed-text').value = clip;
+      const ext = importExternalQuestions(clip);
+      $('#ed-text').value = ext.format === 'kahoot' || ext.format === 'classcard' ? ext.text : clip;
       updateEdStatus();
-      toast('📋 클립보드에서 붙여넣었어요');
+      toast(ext.format === 'kahoot' ? `📥 카훗(Kahoot) 형식 ${ext.count}문제를 자동 변환했어요!`
+        : ext.format === 'classcard' ? `📥 클래스카드/단어장 ${ext.count}문제를 자동 변환했어요!`
+        : '📋 클립보드에서 붙여넣었어요');
     } catch { toast('브라우저에서 직접 Ctrl+V로 붙여넣어 주세요'); }
   };
   $('#ed-cleanup').onclick = () => {
     const raw = $('#ed-text').value;
     if (!raw.trim()) { toast('정리할 문제 텍스트가 없어요'); return; }
-    const res = cleanupQuestionsText(raw);
+    const ext = importExternalQuestions(raw);
+    const source = ext.format === 'kahoot' || ext.format === 'classcard' ? ext.text : raw;
+    const res = cleanupQuestionsText(source);
     $('#ed-text').value = res.text;
     updateEdStatus();
     if (edMode === 'cards') { loadCardsFromText(); renderCardEditor(); }
     sfx('click');
-    toast(`🧹 ${res.count}문제 형식을 깔끔하게 정리했어요${res.errorCount ? ` (확인 필요 ${res.errorCount}줄)` : ''}`);
+    const tag = ext.format === 'kahoot' ? ' (카훗 변환)' : ext.format === 'classcard' ? ' (클래스카드 변환)' : '';
+    toast(`🧹 ${res.count}문제 형식을 깔끔하게 정리했어요${tag}${res.errorCount ? ` (확인 필요 ${res.errorCount}줄)` : ''}`);
   };
   $('#ed-new').onclick = async () => {
     if (isEdDirty() && !(await confirmModal({ title: '새로 쓰기를 시작할까요?', desc: '저장하지 않은 내용은 지워집니다.' }))) return;
@@ -967,12 +1017,16 @@ export function initEditor() {
     const r = new FileReader();
     r.onload = () => {
       editingId = null;
-      $('#ed-name').value = f.name.replace(/\.(txt|csv)$/i, '');
-      $('#ed-text').value = String(r.result);
+      const rawStr = String(r.result);
+      const ext = importExternalQuestions(rawStr);
+      $('#ed-name').value = f.name.replace(/\.(txt|csv|tsv)$/i, '');
+      $('#ed-text').value = ext.format === 'kahoot' || ext.format === 'classcard' ? ext.text : rawStr;
       edSnapshot = '';
       updateEdStatus();
       if (edMode === 'cards') { loadCardsFromText(); renderCardEditor(); }
-      toast('파일을 불러왔어요. 저장하기를 눌러 보관하세요.');
+      toast(ext.format === 'kahoot' ? `📥 카훗 파일 ${ext.count}문제를 자동 변환했어요! 저장해 주세요.`
+        : ext.format === 'classcard' ? `📥 클래스카드/단어장 ${ext.count}문제를 불러왔어요!`
+        : '파일을 불러왔어요. 저장하기를 눌러 보관하세요.');
     };
     r.readAsText(f, 'utf-8');
     e.target.value = '';
