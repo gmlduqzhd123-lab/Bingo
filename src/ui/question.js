@@ -28,6 +28,10 @@ export function pickTile(i) {
   if (S.pending) { if (actions.handleTarget) actions.handleTarget(i); return; }
   const t = S.tiles[i];
   if (t.opened) { toast(t.owner >= 0 ? `이미 ${S.teams[t.owner].name}의 땅이에요` : '빈 땅은 🚩땅따먹기 카드로만 차지할 수 있어요'); return; }
+  if (S.settings.playMode === 'solo' && $('#solo-guide-card') && !$('#solo-guide-card').classList.contains('hidden')) {
+    store('bq_solo_guided', true);
+    $('#solo-guide-card').classList.add('hidden');
+  }
   pushUndo();
   sfx('open');
   if (!t.q) { luckyTile(i); return; }
@@ -281,8 +285,8 @@ export function openQuestion(i, stealOpts = null) {
     <div class="q-msg" id="q-msg"></div>
     <div id="q-steal-wrap"></div>
     <div class="q-actions" id="q-actions">
-      ${isOX || opts ? '' : (isSoloSA ? '<button class="pbtn white" id="q-reveal">👀 정답 확인 (직접 채점)</button>' : '<button class="pbtn gold" id="q-reveal">👀 정답 보기<kbd class="kh">Space</kbd></button><button class="pbtn ok" id="q-ok">⭕ 맞혔어요<kbd class="kh">O</kbd></button><button class="pbtn bad" id="q-no">❌ 틀렸어요<kbd class="kh">X</kbd></button>')}
-      ${canHintMC ? `<button type="button" class="pbtn blue" id="q-hint">💡 50:50 찬스 (${team.hintsLeft})</button>` : ''}
+      ${isOX || opts ? '' : (isSoloSA ? '<button class="pbtn white" id="q-reveal">🤷 모르겠어요 (정답 보기)</button>' : '<button class="pbtn gold" id="q-reveal">👀 정답 보기<kbd class="kh">Space</kbd></button><button class="pbtn ok" id="q-ok">⭕ 맞혔어요<kbd class="kh">O</kbd></button><button class="pbtn bad" id="q-no">❌ 틀렸어요<kbd class="kh">X</kbd></button>')}
+      ${canHintMC ? `<button type="button" class="pbtn blue" id="q-hint">💡 보기 2개 지우기 (${team.hintsLeft})</button>` : ''}
       ${canHintSA ? `<button type="button" class="pbtn blue" id="q-sa-hint">💡 초성·철자 힌트 (${team.hintsLeft})</button>` : ''}
       ${isSteal ? '<button type="button" class="pbtn ghost" id="q-steal-skip">↩ 스틸 건너뛰기</button>' : (isSolo ? '' : '<button class="pbtn ghost" id="q-cancel">↩ 문제 닫기 (다른 칸 고르기)<kbd class="kh">Esc</kbd></button>')}
     </div>`, '', 'question', () => {
@@ -476,9 +480,9 @@ export function openQuestion(i, stealOpts = null) {
       } else {
         answered = true; stopTimer(); sfx('wrong'); vibrate([30, 40, 30]);
         box.querySelectorAll('#q-reveal,#q-cancel,#q-pause,#q-plus10,#q-sa-input,#q-sa-submit,#q-sa-hint').forEach(b => { b.disabled = true; });
-        $('#q-msg').textContent = `❌ 입력: “${val}” — 정답과 달라요`;
+        $('#q-msg').innerHTML = `❌ 내 답: “${esc(val)}” — 정답과 조금 달라요<div class="q-sa-guide">💡 띄어쓰기나 말이 조금 달라도 뜻이 같으면 <b>⭕ 맞았어요</b>를 눌러도 돼요!</div>`;
         const act = $('#q-actions');
-        act.innerHTML = '<button type="button" class="pbtn ok" id="q-sa-override">⭕ 사실 맞았어요<kbd class="kh">O</kbd></button><button type="button" class="pbtn bad" id="q-sa-confirm-no">❌ 틀림으로 진행 ▶<kbd class="kh">X</kbd></button>';
+        act.innerHTML = '<button type="button" class="pbtn ok" id="q-sa-override">⭕ 맞았어요<kbd class="kh">O</kbd></button><button type="button" class="pbtn bad" id="q-sa-confirm-no">❌ 틀렸어요 ▶<kbd class="kh">X</kbd></button>';
         $('#q-sa-override').onclick = () => { sfx('correct'); if (actions.broadcastLiveQuestionResult) actions.broadcastLiveQuestionResult({ qIndex: i, correctAnswer: q.a, ok: true, teamName: team.name }); goNextNow(true); };
         $('#q-sa-confirm-no').onclick = () => goNextNow(false);
         $('#q-sa-confirm-no').focus();

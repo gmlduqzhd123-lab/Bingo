@@ -1,5 +1,6 @@
 import { AI_CONF } from '../data/sets.js';
 import { getLines, neighbors, boardN, lineOwners, tileCount, bingoCount, score, computeStanding, validTargets, computeReachMap } from '../core/engine.js';
+import { load, store } from '../utils/storage.js';
 import { AU, volLabel, sfx, setBgmStyle } from '../utils/audio.js';
 import {
   $,
@@ -153,6 +154,7 @@ export function renderTeams() {
   L.innerHTML = '';
   R.innerHTML = '';
   const scores = S.teams.map((_, k) => score(S, k));
+  const isSolo = S.settings.playMode === 'solo';
   S.teams.forEach((t, k) => {
     const el = document.createElement('div');
     el.className = 'tcard' + (k === S.turn && !S.over ? ' turn' : '');
@@ -164,11 +166,11 @@ export function renderTeams() {
     if (t.freeze) st.push(`<span title="얼음">❄️ 쉬기${t.freeze > 1 ? '×' + t.freeze : ''}</span>`);
     if (t.double) st.push('<span title="2배 찬스">✨2배</span>');
     if (k === S.turn && S.extra) st.push('<span>⏩한 번 더</span>');
-    el.innerHTML = `<button type="button" class="tcard-manage" data-manage="${k}" title="${esc(t.name)} 점수·상태·차례 관리" aria-label="${esc(t.name)} 관리">⚙️</button>
-      <div class="ava">${t.emoji}</div><div class="nm"><span class="swatch pat${k % 6}" title="우리 팀 땅 무늬"></span>${esc(t.name)}</div><div class="sc">${scores[k]}</div>
+    el.innerHTML = `${isSolo ? '' : `<button type="button" class="tcard-manage" data-manage="${k}" title="${esc(t.name)} 점수·상태·차례 관리" aria-label="${esc(t.name)} 관리">⚙️</button>`}
+      <div class="ava">${t.emoji}</div><div class="nm" style="${isSolo ? 'padding-right:0' : ''}"><span class="swatch pat${k % 6}" title="내 땅 무늬"></span>${esc(t.name)}</div><div class="sc">${scores[k]}</div>
       <div class="meta"><span>🏳️ ${tileCount(S, k)}칸</span><span>🎯 ${bingoCount(S, k)}줄</span><span>💰 ${t.bonus >= 0 ? '+' : ''}${t.bonus}</span></div>
       <div class="st">${st.join('')}</div>
-      <div class="adj"><button data-adj="${k}" data-v="-10">−10</button><button data-adj="${k}" data-v="10">+10</button></div>`;
+      ${isSolo ? '' : `<div class="adj"><button data-adj="${k}" data-v="-10">−10</button><button data-adj="${k}" data-v="10">+10</button></div>`}`;
     (k % 2 ? R : L).appendChild(el);
     if (app.lastScores && app.lastScores[k] !== undefined && app.lastScores[k] !== scores[k]) {
       const d = scores[k] - app.lastScores[k];
@@ -190,6 +192,7 @@ export function renderTop() {
     const r = rank(k);
     return `<div class="rk ${r === 1 ? 'first' : ''}"><span class="e">${S.teams[k].emoji}</span>${r}위</div>`;
   }).join('');
+  const isSolo = S.settings.playMode === 'solo';
   const mob = $('#mob-scores');
   if (mob) {
     mob.classList.toggle('many-teams', S.teams.length >= 5);
@@ -198,6 +201,9 @@ export function renderTop() {
       const r = rank(k);
       const b = bingoCount(S, k);
       const badges = `${t.shield ? '🛡️' : ''}${t.freeze ? '❄️' : ''}${t.double ? '✨' : ''}${(t.combo || 0) >= 2 ? `🔥${t.combo}` : ''}`;
+      if (isSolo) {
+        return `<div class="ms-chip${k === S.turn && !S.over ? ' turn' : ''}" style="--c:${t.color};--d:${t.dark}">${r}위 ${t.emoji} ${esc(t.name)} <b class="ms-sc">${scores[k]}점</b>${b ? ` · 🎯${b}` : ''}${badges ? ` <span>${badges}</span>` : ''}</div>`;
+      }
       return `<button type="button" class="ms-chip${k === S.turn && !S.over ? ' turn' : ''}" data-manage="${k}" style="--c:${t.color};--d:${t.dark}" title="눌러서 점수·차례 관리">${r}위 ${t.emoji} ${esc(t.name)} <b class="ms-sc">${scores[k]}점</b>${b ? ` · 🎯${b}` : ''}${badges ? ` <span>${badges}</span>` : ''}</button>`;
     }).join('');
     if (S.teams.length >= 5) {
@@ -218,6 +224,8 @@ export function renderTop() {
   $('#undo-cnt').textContent = `(${app.undoStack.length})`;
   const fsOn = !!document.fullscreenElement;
   $('#g-fs').textContent = fsOn ? '⛶ 창모드' : '⛶ 전체화면';
+  if ($('#g-live')) $('#g-live').classList.toggle('hidden', isSolo);
+  if ($('[data-more="live"]')) $('[data-more="live"]').classList.toggle('hidden', isSolo);
   if (actions.refreshLiveHostUI) actions.refreshLiveHostUI();
   const mBgm = $('[data-more="bgm"]');
   const mSfx = $('[data-more="sfx"]');
@@ -254,6 +262,31 @@ export function renderBanner() {
       mb.classList.add('hidden');
     }
   }
+  const isSolo = S.settings.playMode === 'solo';
+  const guideEl = $('#solo-guide-card');
+  if (guideEl) {
+    const showGuide = isSolo && !S.over && !load('bq_solo_guided', false);
+    if (showGuide) {
+      guideEl.innerHTML = `
+        <div class="sg-steps">
+          <span><b>①</b> 숫자 칸 누르기</span>
+          <span>→</span>
+          <span><b>②</b> 퀴즈 풀고 카드 뽑기</span>
+          <span>→</span>
+          <span><b>③</b> 한 줄 완성 빙고!</span>
+        </div>
+        <button type="button" class="pbtn sm white" id="sg-dismiss">알겠어요 ✕</button>`;
+      guideEl.classList.remove('hidden');
+      const dis = $('#sg-dismiss');
+      if (dis) dis.onclick = () => { store('bq_solo_guided', true); guideEl.classList.add('hidden'); sfx('click'); };
+    } else {
+      guideEl.classList.add('hidden');
+    }
+  }
+  const legendEl = $('#board-legend');
+  if (legendEl) {
+    legendEl.innerHTML = `<span>🔥 빙고 1칸 전</span><span>⭐ 황금 칸(2배)</span><span>🏳️ 1칸 +${S.settings.tilePts}점</span><span>🎯 빙고 +${S.settings.bingoPts}점</span>`;
+  }
   if (S.over) {
     b.innerHTML = '<span>🏁 게임이 끝났어요!</span><button type="button" class="pbtn sm gold" id="go-result">🏆 결과 다시 보기</button>';
     return;
@@ -264,21 +297,23 @@ export function renderBanner() {
   const voteTag = voteTop ? `<button type="button" class="live-vote-pill live-vote-btn" id="banner-vote-pick" data-vote-idx="${voteTop.idx}" title="눌러서 ${voteTop.idx + 1}번 칸 바로 열기">📡 투표 1위: ${voteTop.idx + 1}번 (${voteTop.count}명) ▶</button>` : '';
   if (t.isAI) {
     const left = S.tiles.filter(x => !x.opened).length;
-    const msg = S.pending ? '🤖 PC가 카드 효과를 사용하는 중...' : '🤖 PC가 도전할 칸을 고르고 있어요...';
+    const msg = S.pending ? '🤖 컴퓨터가 카드 효과를 쓰는 중...' : '🤖 컴퓨터가 도전할 칸을 고르고 있어요...';
     b.innerHTML = `<span class="b-e">${t.emoji}</span><span><b>${esc(t.name)}</b> · ${msg}</span>${goalTag}<span style="font-size:.82em;color:var(--muted)">남은 칸 ${left}</span>`;
     return;
   }
+  const oppLabel = isSolo ? '컴퓨터' : '다른 팀';
+  const myLabel = isSolo ? '내' : '우리 팀';
   if (S.pending) {
     const p = S.pending;
     if (p.type === 'bomb' && p.aim != null) {
-      b.innerHTML = `<span class="b-e">${t.emoji}</span><span><b>${esc(t.name)}</b> · 💣 ${p.aim + 1}번 칸 조준! (위·아래·왼쪽·오른쪽)</span><button type="button" class="pbtn sm bad" id="confirm-bomb">💥 여기 터뜨리기!</button><button type="button" class="pbtn sm ghost" id="skip-pending">건너뛰기</button>`;
+      b.innerHTML = `<span class="b-e">${t.emoji}</span><span><b>${esc(t.name)}</b> · 💣 ${p.aim + 1}번 칸 조준! 한 번 더 누르거나 버튼을 누르세요</span><button type="button" class="pbtn sm bad" id="confirm-bomb">💥 여기 터뜨리기!</button><button type="button" class="pbtn sm ghost" id="skip-pending">건너뛰기</button>`;
       return;
     }
     const msg = {
       grab: '🚩 땅따먹기! 반짝이는 빈 칸 하나를 골라 차지하세요',
-      steal: '🗡️ 땅 뺏기! 빼앗을 다른 팀 칸을 고르세요',
-      swap: p.step === 1 ? '🔄 칸 바꾸기! 먼저 내줄 우리 팀 칸을 고르세요' : '🔄 이제 가져올 다른 팀 칸을 고르세요',
-      bomb: '💣 폭탄! 터뜨릴 가운데 칸을 고르세요 (1번 눌러 범위 확인)'
+      steal: `🗡️ 땅 뺏기! 빼앗을 ${oppLabel} 칸을 고르세요`,
+      swap: p.step === 1 ? `🔄 [1/2단계] 먼저 내줄 ${myLabel} 칸을 고르세요` : `🔄 [2/2단계] 이제 가져올 ${oppLabel} 칸을 고르세요`,
+      bomb: '💣 폭탄! 터뜨릴 가운데 칸을 고르세요 (두 번 누르면 쾅!)'
     }[p.type];
     b.innerHTML = `<span class="b-e">${t.emoji}</span><span><b>${esc(t.name)}</b> · ${msg}</span><button type="button" class="pbtn sm ghost" id="skip-pending">건너뛰기</button>`;
   } else {

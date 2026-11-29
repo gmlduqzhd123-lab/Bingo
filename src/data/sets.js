@@ -64,7 +64,7 @@ export const SOLO_MISSIONS = [
 export const MODE_PRESETS = [
   {
     id: 'warmup',
-    label: '⚡ 5분 웜업',
+    label: '⚡ 5분 짧은 판',
     desc: '3×3 · 15초 · 목표 1줄',
     vals: { boardSize: 3, tilePts: 10, bingoPts: 30, golden: 1, timer: 15, roundLimit: 0, bingoGoal: 1, wrongMode: 'keep', shuffle: true, rewards: true, penalties: false, strong: false, autoNext: true }
   },

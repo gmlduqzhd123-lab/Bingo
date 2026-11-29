@@ -1,6 +1,6 @@
 import { TEAM_PRESETS } from './data/sets.js';
 import { parseQuestions } from './core/questions.js';
-import { load, loadWrongBank } from './utils/storage.js';
+import { load, loadWrongBank, loadSoloStats } from './utils/storage.js';
 import { AU, ac, sfx, bgmStart } from './utils/audio.js';
 import { decodeSetShare } from './utils/qr.js';
 import { normalizeCode, fetchSharedSet } from './utils/cloud.js';
@@ -79,7 +79,19 @@ actions.refreshTitle = refreshTitle;
 
 $('#title-blocks').innerHTML = '<div class="tile closed"></div>' + TEAM_PRESETS.slice(0, 4).map((t, k) => `<div class="tile owned pat${k}" style="--f:${t.color};--s:${t.dark}"><span class="temo">${t.emoji}</span></div>`).join('');
 $('#btn-new').onclick = () => { sfx('click'); ac(); app.setup.settings.playMode = 'team'; saveSetup(); setAdvOpen(false); renderSetup(); show('setup'); };
-$('#btn-solo').onclick = () => { sfx('click'); ac(); app.setup.settings.playMode = 'solo'; saveSetup(); setAdvOpen(false); renderSetup(); show('setup'); };
+$('#btn-solo').onclick = () => {
+  sfx('click');
+  ac();
+  app.setup.settings.playMode = 'solo';
+  const st = loadSoloStats();
+  if ((st.wins + st.draws + st.losses) === 0 && !load('bq_setup', null)?.settings?.aiLevel) {
+    app.setup.settings.aiLevel = 'easy';
+  }
+  saveSetup();
+  setAdvOpen(false);
+  renderSetup();
+  show('setup');
+};
 $('#btn-continue').onclick = () => { sfx('click'); resumeGame(); };
 if ($('#btn-weak-bank')) $('#btn-weak-bank').onclick = () => { sfx('click'); openWeakBankModal(); };
 if ($('#btn-live-resume')) $('#btn-live-resume').onclick = () => { sfx('click'); if (actions.resumeRecentLiveRoom) actions.resumeRecentLiveRoom(); };

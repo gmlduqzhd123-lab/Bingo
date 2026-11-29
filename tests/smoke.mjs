@@ -255,9 +255,14 @@ for (const width of [390, 1280]) {
     });
     await page.waitForTimeout(250);
 
-    // 게임 중 빠른 설정 모달 열기·닫기 점검 + 1인 복습 미니 미션 바 확인
-    const missionOk = await page.evaluate(() => !document.getElementById('solo-mission-bar')?.classList.contains('hidden') && document.querySelectorAll('#solo-mission-bar .solo-mission-chip').length === 3);
-    if (!missionOk) problems.push('1280px: 1인 복습 미니 미션 바가 표시되지 않음');
+    // 게임 중 빠른 설정 모달 열기·닫기 점검 + 1인 복습 미니 미션 바·안내·범례 확인
+    const missionOk = await page.evaluate(() =>
+      !document.getElementById('solo-mission-bar')?.classList.contains('hidden')
+      && document.querySelectorAll('#solo-mission-bar .solo-mission-chip').length === 3
+      && !!document.getElementById('board-legend')?.textContent?.includes('빙고')
+      && !!document.getElementById('g-live')?.classList.contains('hidden')
+    );
+    if (!missionOk) problems.push('1280px: 1인 복습 미니 미션 바/기호 범례/실시간 방 숨김이 올바르지 않음');
     await page.click('#g-settings');
     await page.waitForTimeout(150);
     const qsOk = await page.evaluate(() => !!(document.getElementById('qs-theme') && document.getElementById('qs-bigscreen') && document.getElementById('qs-listen')));

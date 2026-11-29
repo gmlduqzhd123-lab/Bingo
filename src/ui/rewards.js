@@ -257,8 +257,17 @@ function drawCards(n = 3) {
   return out;
 }
 
+function soloizeText(s) {
+  const isSolo = !!(app.S && app.S.settings && app.S.settings.playMode === 'solo');
+  if (!isSolo) return String(s || '');
+  return String(s || '')
+    .replace(/다른 팀/g, '컴퓨터')
+    .replace(/우리 팀/g, '내')
+    .replace(/모든 팀/g, '나와 컴퓨터 모두');
+}
+
 function cardFront(c) {
-  return `<div class="card-front ${c.kind}"><span class="kd">${c.kind === 'bad' ? '벌칙' : '보상'}</span><div class="ci">${c.icon}</div><div class="cn">${c.name}</div><div class="cd">${esc(c.desc)}</div></div>`;
+  return `<div class="card-front ${c.kind}"><span class="kd">${c.kind === 'bad' ? '벌칙' : '보상'}</span><div class="ci">${c.icon}</div><div class="cn">${c.name}</div><div class="cd">${esc(soloizeText(c.desc))}</div></div>`;
 }
 
 export function showCards() {
@@ -520,7 +529,7 @@ export async function detonateBomb(i) {
   shakeBoard();
   [i, ...neighbors(i, N)].forEach(k => { const el = $(`.tile[data-i="${k}"]`); if (el) el.classList.add('boom'); });
   addLog(`${T.name} 💣 ${i + 1}번 칸 폭탄 → ${n}칸 파괴`);
-  await announce('💥 쾅!', n ? `다른 팀 칸 ${n}개가 빈 땅이 됐어요` : '방패에 막혔어요!', 'bad', 1500);
+  await announce('💥 쾅!', n ? soloizeText(`다른 팀 칸 ${n}개가 빈 땅이 됐어요`) : '방패에 막혔어요!', 'bad', 1500);
   if (sid !== app.gameSession || !app.S || app.S.over) return;
   finishAction();
 }

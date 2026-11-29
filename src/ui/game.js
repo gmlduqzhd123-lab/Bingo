@@ -238,6 +238,7 @@ export function initGame() {
     const S = app.S;
     const mg = e.target.closest('[data-manage]');
     if (mg && S) {
+      if (S.settings.playMode === 'solo') return;
       if (S.teams[S.turn]?.isAI && !S.over) { toast('🤖 PC 차례가 끝난 뒤 열어 주세요'); return; }
       sfx('click');
       openTeamManage(+mg.dataset.manage);

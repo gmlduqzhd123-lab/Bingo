@@ -148,7 +148,7 @@ export function renderSetup() {
   renderPresets();
   const isSolo = st.playMode === 'solo';
   $('#play-mode').innerHTML = [
-    { id: 'solo', label: '🤖 1인 vs PC' },
+    { id: 'solo', label: '🤖 혼자 하기 (vs PC)' },
     { id: 'team2', label: '👥 2팀' },
     { id: 'team3', label: '👥 3팀' },
     { id: 'team4', label: '👥 4팀' },
@@ -158,6 +158,7 @@ export function renderSetup() {
     const on = m.id === 'solo' ? isSolo : (!isSolo && st.teamCount === +m.id.slice(4));
     return `<button type="button" data-mode="${m.id}" class="${on ? 'on' : ''}">${m.label}</button>`;
   }).join('');
+  $('#screen-setup').classList.toggle('solo-friendly', isSolo);
   $('#solo-box').classList.toggle('hidden', !isSolo);
   $('#team-box').classList.toggle('hidden', isSolo);
   if (isSolo) {
@@ -315,6 +316,16 @@ export function initSetup() {
   if ($('#btn-weak-bank2')) {
     $('#btn-weak-bank2').onclick = () => { sfx('click'); if (actions.openWeakBankModal) actions.openWeakBankModal(); };
   }
+  if ($('#btn-solo-quick3')) {
+    $('#btn-solo-quick3').onclick = () => {
+      sfx('click');
+      app.setup.settings.playMode = 'solo';
+      app.setup.settings.aiLevel = 'easy';
+      app.setup.settings.boardSize = 3;
+      saveSetup();
+      if (actions.startGame) actions.startGame();
+    };
+  }
 
   if ($('#cls-prof-save')) $('#cls-prof-save').onclick = () => { sfx('click'); openClassProfileSaveModal(); };
   if ($('#cls-prof-select')) {
@@ -391,6 +402,11 @@ export function initSetup() {
     if (!card) return;
     sfx('click');
     app.setup.settings.setId = card.dataset.pickset;
+    const pickedSet = getSet(card.dataset.pickset);
+    if (pickedSet && [3, 4, 5].includes(pickedSet.recommendedBoard) && app.setup.settings.boardSize !== pickedSet.recommendedBoard) {
+      app.setup.settings.boardSize = pickedSet.recommendedBoard;
+      toast(`🎯 이 세트에 딱 맞는 ${pickedSet.recommendedBoard}×${pickedSet.recommendedBoard} 판으로 맞췄어요!`);
+    }
     saveSetup();
     renderSetup();
   });
@@ -483,7 +499,13 @@ export function initSetup() {
 
   $('#team-rows').addEventListener('click', e => { const b = e.target.closest('[data-emo]'); if (!b) return; sfx('click'); openEmoPicker(+b.dataset.emo, b); });
   $('#team-rows').addEventListener('input', e => { const k = e.target.dataset.tname; if (k == null) return; app.setup.teams[+k].name = e.target.value; saveSetup(); });
-  $('#set-select').addEventListener('change', e => { app.setup.settings.setId = e.target.value; saveSetup(); renderSetup(); });
+  $('#set-select').addEventListener('change', e => {
+    app.setup.settings.setId = e.target.value;
+    const pickedSet = getSet(e.target.value);
+    if (pickedSet && [3, 4, 5].includes(pickedSet.recommendedBoard)) app.setup.settings.boardSize = pickedSet.recommendedBoard;
+    saveSetup();
+    renderSetup();
+  });
   $$('[data-opt]').forEach(el => el.addEventListener('change', () => {
     const k = el.dataset.opt;
     app.setup.settings[k] = el.type === 'checkbox' ? el.checked : (isNaN(+el.value) ? el.value : +el.value);

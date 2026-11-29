@@ -949,6 +949,30 @@ body[data-theme="chalkboard"] .card-vote-bar{background:rgba(34,197,94,.18);bord
 body[data-theme="space"] .solo-mission-chip.done,
 body[data-theme="chalkboard"] .solo-mission-chip.done{background:rgba(34,197,94,.24);border-color:#4ade80;color:#dcfce7}
 
+/* 초등학생 쉬운 안내 · 단계 배지 · 기호 범례 · 학생용 게임 방법 */
+.step-badge{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:999px;background:var(--gold);color:#1f160c;border:2px solid var(--ink);font-size:13px;font-weight:900;margin-right:4px;vertical-align:1px}
+.solo-quick-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#ecfdf5;border:2px dashed #16a34a;border-radius:10px;padding:7px 10px;color:#14532d}
+body[data-theme="space"] .solo-quick-row,
+body[data-theme="chalkboard"] .solo-quick-row{background:rgba(34,197,94,.18);border-color:#4ade80;color:#dcfce7}
+.solo-guide-card{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;background:#eff6ff;border:2.5px solid #2563eb;color:#1e3a8a;border-radius:12px;padding:6px 12px;font-size:13px;font-weight:800;max-width:min(94vw,640px);box-shadow:0 3px 0 rgba(37,99,235,.25)}
+.solo-guide-card .sg-steps{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+body[data-theme="space"] .solo-guide-card,
+body[data-theme="chalkboard"] .solo-guide-card{background:rgba(56,189,248,.16);border-color:#38bdf8;color:#e0f2fe}
+.board-legend{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;font-size:12px;font-weight:800;color:var(--tx);background:var(--panel-bg);border:2px solid var(--border-soft);border-radius:999px;padding:4px 12px;max-width:96vw}
+.board-legend span{white-space:nowrap}
+.q-sa-guide{font-size:13.5px;font-weight:700;color:var(--muted);margin-top:4px;line-height:1.45}
+.howto-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px;margin-bottom:14px}
+.howto-step{display:flex;gap:10px;align-items:flex-start;background:var(--card-bg);border:2.5px solid var(--ink);border-radius:12px;padding:10px 12px;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+.howto-step .hs-num{flex:none;width:28px;height:28px;border-radius:999px;background:var(--gold);color:#1f160c;border:2px solid var(--ink);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px}
+.howto-step b{display:block;font-size:15px;margin-bottom:2px}
+.howto-step p{margin:0;font-size:13.5px;line-height:1.45;color:var(--muted)}
+.howto-legend{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+.howto-legend span{background:var(--soft-bg);border:2px solid var(--border-soft);border-radius:10px;padding:5px 10px;font-size:13.5px;font-weight:700}
+@media (max-width:900px){
+  .board-legend{font-size:11px;padding:3px 9px;gap:6px}
+  .solo-guide-card{font-size:12px;padding:5px 9px}
+}
+
 /* 애니메이션 줄이기 */
 body.reduce-motion .rk.first .e,
 body.reduce-motion .title-blocks .tile,

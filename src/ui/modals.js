@@ -434,10 +434,10 @@ export function openWeakBankModal() {
     const list = loadWrongBank().slice().sort((a, b) => (isWeakDue(b, now) - isWeakDue(a, now)) || ((b.misses || 1) - (a.misses || 1)));
     const dueCount = list.filter(x => isWeakDue(x, now)).length;
     const box = openModal(`
-      <p class="m-title">🔥 누적 약점 오답 보관함 (${list.length})</p>
-      <p class="m-desc">지금 복습할 문제 <b>${dueCount}개</b> · 맞히면 복습 간격(1일→3일→7일)이 늘어나고 정복돼요!</p>
+      <p class="m-title">🔥 내 약점 오답 보관함 (${list.length})</p>
+      <p class="m-desc">틀렸던 문제가 여기 모여요! 지금 복습할 문제 <b>${dueCount}개</b> — 다시 맞히면 하나씩 정복돼요 💪</p>
       <div class="rev-top" style="justify-content:space-between">
-        <span class="hint" style="margin:0">${list.length ? '복습 시기가 온 문제부터 위에 보여요' : '완벽해요!'}</span>
+        <span class="hint" style="margin:0">${list.length ? '먼저 복습하면 좋은 문제부터 위에 보여요' : '완벽해요!'}</span>
         ${list.length ? `<button type="button" class="pbtn sm white" id="wb-hide">${hideAns ? '👀 정답 보기' : '🙈 정답 가리기'}</button>` : ''}
       </div>
       <div class="rev-list" id="wb-list">${list.length ? list.map(it => {
@@ -565,29 +565,62 @@ export function openShortcutsModal() {
   $('#m-close').onclick = closeModal;
 }
 
-export function howtoHTML() {
-  const rw = REWARDS.map(r => `<div class="rw ${r.kind}"><span class="i">${r.icon}</span><div><b>${r.name}</b>${r.strong ? ' <small>(강력)</small>' : ''}<br>${r.id === 'mission' ? '팀이 함께 재미있는 미션을 해요.' : r.desc}</div></div>`).join('');
+export function howtoHTML(tab = 'student', isSolo = false) {
+  const txt = s => (isSolo ? String(s).replace(/다른 팀/g, '컴퓨터').replace(/우리 팀/g, '내').replace(/모든 팀/g, '나와 컴퓨터 모두') : s);
+  const rw = REWARDS.map(r => `<div class="rw ${r.kind}"><span class="i">${r.icon}</span><div><b>${r.name}</b>${r.strong ? ' <small>(강력)</small>' : ''}<br>${r.id === 'mission' ? (isSolo ? '혼자서 재미있는 미니 미션을 해요.' : '팀이 함께 재미있는 미션을 해요.') : txt(r.desc)}</div></div>`).join('');
+  const studentBody = `
+    <div class="howto-steps">
+      <div class="howto-step"><span class="hs-num">1</span><div><b>숫자 칸을 눌러요</b><p>빙고판에서 풀고 싶은 번호 칸을 하나 고르세요.</p></div></div>
+      <div class="howto-step"><span class="hs-num">2</span><div><b>퀴즈를 맞혀 내 땅으로!</b><p>정답을 맞히면 내 캐릭터 땅이 되고 <b>+10점</b>을 얻어요.</p></div></div>
+      <div class="howto-step"><span class="hs-num">3</span><div><b>행운 카드 1장 뽑기</b><p>정답 후 1·2·3번 카드 중 하나를 골라 보너스나 땅 뺏기 효과를 받아요.</p></div></div>
+      <div class="howto-step"><span class="hs-num">4</span><div><b>한 줄 완성하면 빙고!</b><p>가로·세로·대각선으로 한 줄을 다 채우면 <b>빙고 +30점</b>! 점수가 높으면 승리 🏆</p></div></div>
+    </div>
+    <h4>🔎 보드 기호 알아보기</h4>
+    <div class="howto-legend">
+      <span>🔥 <b>빙고 직전!</b> 이 칸만 맞히면 한 줄 완성</span>
+      <span>⭐ <b>황금 칸</b> 맞히면 점수가 2배!</span>
+      <span>🛡️ <b>방패</b> 상대 공격을 한 번 막아 줘요</span>
+      <span>✖ <b>실패 표시</b> 아쉽게 틀렸던 칸이에요</span>
+    </div>
+    <h4>🃏 정답 후 뽑는 보상·벌칙 카드</h4>
+    <div class="rw-grid">${rw}</div>`;
+  const teacherBody = `
+    <h4>1. 수업 준비 5초 완성 · 학급 프로파일 · 실시간 방</h4>
+    <ul><li>기본 세트 10종과 <b>학급 프로파일 저장</b>, <b>🏫 1~6모둠</b> 프리셋으로 수업 준비를 빠르게 끝낼 수 있어요.</li>
+    <li>정답이 <code>O/X</code>인 문제는 대형 ⭕/❌ 화면이 열리고, <b>🎧 듣기 평가 모드</b>로 영단어 듣기 퀴즈도 진행해요.</li>
+    <li><b>📡 실시간 방</b>에서 학생들이 랜덤 별명·아바타로 3초 입장하고 <b>🔔 선착순 버저</b>, 칸 투표, 보상 카드 투표, 응원 리액션에 참여해요.</li></ul>
+    <h4>2. 점수 차등 · 오답 스틸 · 전자칠판 대형 모드</h4>
+    <ul><li><b>💎 칸마다 다른 점수</b>를 켜면 10·20·30점 전략 플레이가 가능하고, <b>⚡ 오답 스틸</b>·<b>🔥 3연속 +5점</b>으로 역전의 재미가 커져요.</li>
+    <li><b>🖥️ 전자칠판 대형 모드</b>와 경기 후 <b>🖼️ 결과 카드(.png) 저장</b>, <b>📈 내 공부 기록(연속 학습일·배지 도감)</b>을 지원해요.</li></ul>
+    <h4>3. 문제 편집기 · 공유 코드 · 인쇄</h4>
+    <ul><li>편집기에서 <b>서식 삽입 퀵 바</b>, <b>📊 엑셀 양식(.csv)</b>, <b>🧹 형식 정리</b>, <b>그림 첨부</b>, <b>3종 학습지·빙고판 인쇄</b>를 쓸 수 있어요.</li>
+    <li>단축키 표는 언제든 <kbd>?</kbd> 키를 눌러 확인할 수 있어요.</li></ul>`;
   return `<div class="howto">
     <h2>❓ 게임 방법</h2>
-    <h4>1. 게임 시작 · 1인·팀 대결 · OX · 듣기 평가 · 실시간 방</h4>
-    <ul><li>기본 세트 10종과 <b>학급 프로파일 저장</b>, <b>🏫 1~6모둠</b> 프리셋으로 수업 준비를 5초 만에 끝낼 수 있어요.</li>
-    <li>정답이 <code>O/X</code>인 문제는 대형 ⭕/❌ 화면이 열리고, <b>🎧 듣기 평가 모드</b>로 영단어 듣기 퀴즈도 진행해요.</li>
-    <li><b>📡 실시간 방</b>에서 학생들이 팀을 고르고 <b>🔔 선착순 버저</b>, 칸 투표, 답안 제출, 👏 응원 리액션에 참여해요.</li></ul>
-    <h4>2. 배점 차등(제퍼디) · 스틸·콤보 · 전자칠판 모드</h4>
-    <ul><li><b>💎 제퍼디 배점 차등</b>을 켜면 칸별 10/20/30점으로 전략이 깊어지고, <b>⚡ 오답 스틸</b>·<b>🔥 3연속 +5점</b>으로 역전의 재미가 커져요.</li>
-    <li><b>🖥️ 전자칠판 대형 모드</b>와 경기 후 <b>🖼️ 결과 카드(.png) 저장</b>, <b>📈 학습 리포트(연속 학습일·배지 도감)</b>를 지원해요.</li></ul>
-    <h4>3. 보상 카드 (정답을 맞히면 1·2·3 카드 중 고르기)</h4>
-    <div class="rw-grid">${rw}</div>
-    <h4>4. 선생님용 편의 기능 · 공유 코드 · 인쇄</h4>
-    <ul><li>편집기에서 <b>📊 엑셀 양식(.csv)</b>, <b>🧹 형식 정리</b>, <b>IndexedDB 고화질 그림 첨부</b>, <b>3종 학습지·빙고판 인쇄</b>를 쓸 수 있어요.</li>
-    <li>단축키 표는 언제든 <kbd>?</kbd> 키를 눌러 확인할 수 있어요.</li></ul>
-    <div class="m-actions"><button class="pbtn gold" id="m-close">닫기</button></div></div>`;
+    <div class="ed-tabs" style="justify-content:center;margin:8px 0 12px">
+      <button type="button" class="${tab === 'student' ? 'on' : ''}" data-htab="student">👦 학생용 (쉬운 규칙)</button>
+      <button type="button" class="${tab === 'teacher' ? 'on' : ''}" data-htab="teacher">👩‍🏫 선생님용 (수업·편집)</button>
+    </div>
+    <div id="howto-body">${tab === 'teacher' ? teacherBody : studentBody}</div>
+    <div class="m-actions"><button type="button" class="pbtn gold" id="m-close">알겠어요!</button></div></div>`;
 }
 
-export function openHowto() {
+export function openHowto(forceTab = '') {
   if ($('#screen-game').classList.contains('active') && isPCBusyTurn()) { toast('🤖 PC 차례가 끝난 뒤 열어 주세요'); return; }
-  openModal(howtoHTML(), 'wide', 'info');
-  $('#m-close').onclick = closeModal;
+  const isSolo = app.S && $('#screen-game').classList.contains('active')
+    ? app.S.settings.playMode === 'solo'
+    : app.setup.settings.playMode === 'solo';
+  let curTab = forceTab || 'student';
+  const draw = () => {
+    const box = openModal(howtoHTML(curTab, isSolo), 'wide', 'info');
+    box.querySelectorAll('[data-htab]').forEach(b => b.onclick = () => {
+      curTab = b.dataset.htab;
+      sfx('click');
+      draw();
+    });
+    $('#m-close').onclick = closeModal;
+  };
+  draw();
 }
 
 export function initModals() {
