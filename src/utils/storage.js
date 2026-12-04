@@ -456,3 +456,72 @@ export function loadProfileCosmetic() {
 export function saveProfileCosmetic(c) {
   return store('bq_cosmetic', { frame: c?.frame || 'default', title: c?.title || '🌱 퀴즈 새싹' });
 }
+
+/* ---------- 실시간 수업 리포트 아카이브 & 편집기 임시저장 ---------- */
+export function loadLiveReports() {
+  const list = load('bq_live_reports', []);
+  return Array.isArray(list) ? list : [];
+}
+
+export function saveLiveReport(report) {
+  if (!report || !report.code) return null;
+  const list = loadLiveReports().filter(r => r.id !== report.id);
+  const rec = {
+    id: report.id || `live_${Date.now().toString(36)}`,
+    date: report.date || new Date().toISOString(),
+    code: String(report.code || '').slice(0, 12),
+    setName: String(report.setName || '빙고 퀴즈').slice(0, 40),
+    playMode: report.playMode || 'team',
+    totalStudents: Number(report.totalStudents) || 0,
+    students: Array.isArray(report.students) ? report.students.slice(0, 80) : [],
+    hardQuestions: Array.isArray(report.hardQuestions) ? report.hardQuestions.slice(0, 20) : []
+  };
+  list.unshift(rec);
+  store('bq_live_reports', list.slice(0, 20));
+  return rec;
+}
+
+export function buildLiveReportCsv(report) {
+  const r = report || {};
+  const escCsv = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const rows = [
+    ['수업 리포트', r.setName || '빙고 퀴즈', '방 코드', r.code || '', '일시', (r.date || '').slice(0, 16).replace('T', ' '), '참여 학생', r.totalStudents || 0],
+    [],
+    ['이름', '아바타', '팀', '정답 수', '응답 수', '정답률(%)', '최고 연속', '버저 횟수']
+  ];
+  (r.students || []).forEach(s => {
+    const acc = s.total ? Math.round((s.correct * 100) / s.total) : 0;
+    rows.push([s.alias || '', s.avatar || '', s.teamName || '미선택', s.correct || 0, s.total || 0, acc, s.maxStreak || 0, s.buzzes || 0]);
+  });
+  if (Array.isArray(r.hardQuestions) && r.hardQuestions.length) {
+    rows.push([], ['오답률 높은 문제', '정답', '오답', '정답률(%)']);
+    r.hardQuestions.forEach(hq => {
+      const tot = (hq.correct || 0) + (hq.wrong || 0);
+      const acc = tot ? Math.round(((hq.correct || 0) * 100) / tot) : 0;
+      rows.push([hq.q || '', hq.correct || 0, hq.wrong || 0, acc]);
+    });
+  }
+  return '\uFEFF' + rows.map(row => row.map(escCsv).join(',')).join('\r\n');
+}
+
+export function loadEditorDraft() {
+  const d = load('bq_ed_draft', null);
+  if (!d || typeof d !== 'object') return null;
+  if (!String(d.name || '').trim() && !String(d.text || '').trim()) return null;
+  return {
+    id: d.id || null,
+    name: String(d.name || ''),
+    text: String(d.text || ''),
+    savedAt: Number(d.savedAt) || 0
+  };
+}
+
+export function saveEditorDraft({ id = null, name = '', text = '' } = {}) {
+  if (!String(name || '').trim() && !String(text || '').trim()) return clearEditorDraft();
+  return store('bq_ed_draft', { id, name: String(name || ''), text: String(text || ''), savedAt: Date.now() });
+}
+
+export function clearEditorDraft() {
+  try { localStorage.removeItem('bq_ed_draft'); } catch {}
+  return true;
+}

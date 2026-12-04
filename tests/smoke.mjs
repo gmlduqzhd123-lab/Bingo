@@ -120,6 +120,18 @@ for (const width of [390, 1280]) {
   }
   if (width === 390 && edCheck.overflow > 1) problems.push(`390px: 문제 세트 편집기(텍스트)가 옆으로 ${edCheck.overflow}px 넘침`);
 
+  // 지문→빈칸 생성 모달 & 문제 품질 진단 점검
+  if (await page.$('#ed-cloze-btn')) {
+    await page.click('#ed-cloze-btn');
+    await page.waitForTimeout(120);
+    await page.fill('#cloze-src', '식물이 햇빛으로 양분을 만드는 과정을 [광합성]이라고 합니다. 우리 몸에서 피를 온몸으로 보내는 기관은 [심장]입니다.');
+    await page.waitForTimeout(100);
+    const clozeOk = await page.evaluate(() => !(document.getElementById('cloze-append')?.disabled));
+    if (!clozeOk) problems.push(`${width}px: 오프라인 지문→빈칸 생성기가 동작하지 않음`);
+    await page.click('#m-close');
+    await page.waitForTimeout(100);
+  }
+
   await page.click('#ed-sample');
   await page.waitForTimeout(120);
   await page.click('[data-edmode="cards"]');
@@ -130,10 +142,13 @@ for (const width of [390, 1280]) {
     hasSearch: !!document.getElementById('ed-card-search'),
     hasToggleType: !!document.getElementById('ed-toggle-type'),
     hasMoveTo: document.querySelectorAll('[data-cmoveto]').length >= 1,
+    hasListenField: !!document.querySelector('#ed-cards [data-cf="listen"]'),
+    hasOrderOpt: !!document.querySelector('#ed-cards [data-cf="type"] option[value="order"]'),
+    hasMatchOpt: !!document.querySelector('#ed-cards [data-cf="type"] option[value="match"]'),
     overflow: document.documentElement.scrollWidth - innerWidth,
   }));
-  if (!cardCheck.visible || !cardCheck.hasBatch || !cardCheck.hasSearch || !cardCheck.hasToggleType || !cardCheck.hasMoveTo) {
-    problems.push(`${width}px: 카드별 편집/검색/일괄 유형변환/번호이동 요소 누락`);
+  if (!cardCheck.visible || !cardCheck.hasBatch || !cardCheck.hasSearch || !cardCheck.hasToggleType || !cardCheck.hasMoveTo || !cardCheck.hasListenField || !cardCheck.hasOrderOpt || !cardCheck.hasMatchOpt) {
+    problems.push(`${width}px: 카드별 편집/검색/유형(순서·짝짓기·듣기)/번호이동 요소 누락`);
   }
   if (width === 390 && cardCheck.overflow > 1) problems.push(`390px: 문제 세트 편집기(카드)가 옆으로 ${cardCheck.overflow}px 넘침`);
 
@@ -161,13 +176,28 @@ for (const width of [390, 1280]) {
     hasListen: !!document.getElementById('o-listen'),
     hasJeopardy: !!document.getElementById('o-jeopardy'),
     hasPool: !!document.getElementById('o-pool'),
+    advTabs: document.querySelectorAll('#adv-tabs [data-advtab]').length,
     advOpen: !document.getElementById('adv-panel')?.classList.contains('hidden'),
     overflow: document.documentElement.scrollWidth - innerWidth,
   }));
-  if (!setupCheck.active || !setupCheck.hasSearch || !setupCheck.hasQuickSummary || setupCheck.setCount < 10 || !setupCheck.has3x3 || !setupCheck.hasCoop || !setupCheck.hasFlashcards || !setupCheck.hasTeam6 || !setupCheck.hasClsSave || !setupCheck.hasBigScreen || !setupCheck.hasListen || !setupCheck.hasJeopardy || !setupCheck.hasPool || !setupCheck.advOpen) {
-    problems.push(`${width}px: 설정 화면 요소(10종세트·검색·학급프로파일·세부설정)가 정상 표시되지 않음`);
+  if (!setupCheck.active || !setupCheck.hasSearch || !setupCheck.hasQuickSummary || setupCheck.setCount < 10 || !setupCheck.has3x3 || !setupCheck.hasCoop || !setupCheck.hasFlashcards || !setupCheck.hasTeam6 || !setupCheck.hasClsSave || !setupCheck.hasBigScreen || !setupCheck.hasListen || !setupCheck.hasJeopardy || !setupCheck.hasPool || setupCheck.advTabs !== 4 || !setupCheck.advOpen) {
+    problems.push(`${width}px: 설정 화면 요소(10종세트·검색·학급프로파일·세부설정 4탭)가 정상 표시되지 않음`);
   }
+  await page.click('[data-advtab="access"]');
+  await page.waitForTimeout(80);
+  const accessVisible = await page.evaluate(() => !document.querySelector('[data-advpane="access"]')?.classList.contains('hidden'));
+  if (!accessVisible) problems.push(`${width}px: 세부 설정 4탭 전환(access)이 동작하지 않음`);
+  await page.click('[data-advtab="time"]');
+  await page.waitForTimeout(80);
   if (width === 390 && setupCheck.overflow > 1) problems.push(`390px: 설정 화면이 옆으로 ${setupCheck.overflow}px 넘침`);
+
+  // 플래시카드 예습 모달 점검
+  await page.click('#btn-flashcards');
+  await page.waitForTimeout(150);
+  const fcOk = await page.evaluate(() => !!document.querySelector('#modal .fc-card'));
+  if (!fcOk) problems.push(`${width}px: 플래시카드 예습 모달이 열리지 않음`);
+  await page.click('#m-close');
+  await page.waitForTimeout(120);
 
   await page.click('#btn-rw-custom');
   await page.waitForTimeout(150);
@@ -332,6 +362,50 @@ for (const width of [390, 1280]) {
       }));
       if (!resCheck.active || !resCheck.hasPngBtn) problems.push('1280px: 결과 화면 또는 PNG 결과 카드 저장 버튼이 표시되지 않음');
     }
+
+    // 신규 기능 E2E 점검: 협동 보스전(#boss-hp-bar), 짝짓기(.q-match-grid), 실시간 대기실(#live-lobby-card)
+    await page.click('#screen-result [data-go="title"]');
+    await page.waitForTimeout(150);
+    await page.click('#btn-editor');
+    await page.waitForTimeout(150);
+    await page.fill('#ed-name', '스모크 짝짓기·순서 테스트');
+    const customLines = Array.from({ length: 5 }, () => '나라와 수도 연결 | 짝: 한국=서울, 일본=도쿄\n숫자 순서 배열 | 순서: 1 > 2 > 3').join('\n');
+    await page.fill('#ed-text', customLines);
+    await page.waitForTimeout(100);
+    await page.click('#ed-use');
+    await page.waitForTimeout(150);
+    await page.click('[data-bsize="3"]');
+    await page.click('[data-mode="coop"]');
+    await page.waitForTimeout(100);
+    await page.click('#btn-start');
+    await page.waitForTimeout(150);
+    await page.evaluate(() => { const cm = document.getElementById('confirm-modal'); if (cm && cm.classList.contains('show')) document.getElementById('cf-ok')?.click(); });
+    await page.waitForTimeout(250);
+    await page.evaluate(() => { const a = document.getElementById('announce'); if (a && a.classList.contains('show')) a.click(); });
+    await page.waitForTimeout(200);
+    const bossOk = await page.evaluate(() => !document.getElementById('boss-hp-bar')?.classList.contains('hidden'));
+    if (!bossOk) problems.push('1280px: 협동 보스전 체력 바(#boss-hp-bar)가 표시되지 않음');
+
+    await page.click('#g-live');
+    await page.waitForTimeout(200);
+    const hasLobbyBtn = await page.evaluate(() => !!document.getElementById('hl-lobby-btn'));
+    if (!hasLobbyBtn) problems.push('1280px: 실시간 방 모달에 대기실 버튼(#hl-lobby-btn)이 없음');
+    else {
+      await page.click('#hl-lobby-btn');
+      await page.waitForTimeout(150);
+      const lobbyOk = await page.evaluate(() => !!document.getElementById('live-lobby-card'));
+      if (!lobbyOk) problems.push('1280px: 프로젝터 대기실 전체화면 보드(#live-lobby-card)가 열리지 않음');
+      await page.click('#ll-close');
+      await page.waitForTimeout(120);
+    }
+
+    // 짝짓기 또는 순서배열 문제 열기 확인
+    await page.click('#board .tile.closed');
+    await page.waitForTimeout(150);
+    const specialQOk = await page.evaluate(() => !!(document.querySelector('#modal .q-match-grid') || document.querySelector('#modal .q-order-wrap') || document.querySelector('#modal.show')));
+    if (!specialQOk) problems.push('1280px: 커스텀 세트(짝짓기/순서) 문제 모달이 열리지 않음');
+    await page.evaluate(() => { const b = document.getElementById('q-cancel'); if (b) b.click(); });
+    await page.waitForTimeout(100);
   }
 
   if (errors.length) problems.push(`${width}px: 화면 오류 ${errors.slice(0, 3).join(' | ')}`);
@@ -343,4 +417,4 @@ if (problems.length) {
   console.error('점검 실패\n- ' + problems.join('\n- '));
   process.exit(1);
 }
-console.log('점검 통과: 첫 화면(창고·리포트·단축키)·편집기(CSV·검색·카드)·설정(10종·학급프로파일)·게임(6팀 1화면·OX·PNG카드·1인가드·TTS)·오류/넘침 없음');
+console.log('점검 통과: 첫 화면·편집기(빈칸생성·카드5유형)·설정(4탭·플래시카드)·게임(6팀·보스전·짝짓기·대기실·PNG)·오류/넘침 없음');

@@ -326,6 +326,20 @@ export function initSetup() {
   actions.closeEmoPicker = closeEmoPicker;
 
   $('#btn-adv').onclick = () => { sfx('click'); setAdvOpen($('#adv-panel').classList.contains('hidden')); };
+  if ($('#adv-tabs')) {
+    $('#adv-tabs').addEventListener('click', e => {
+      const tabBtn = e.target.closest('[data-advtab]');
+      if (!tabBtn) return;
+      const target = tabBtn.dataset.advtab;
+      sfx('click');
+      $$('[data-advtab]').forEach(b => {
+        const on = b.dataset.advtab === target;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-selected', String(on));
+      });
+      $$('[data-advpane]').forEach(p => p.classList.toggle('hidden', p.dataset.advpane !== target));
+    });
+  }
   $('#btn-rw-custom').onclick = () => { sfx('click'); openRewardCustomizerModal(); };
   if ($('#btn-flashcards')) {
     $('#btn-flashcards').onclick = () => {

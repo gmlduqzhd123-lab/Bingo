@@ -1,5 +1,5 @@
 // 빙고 땅따먹기 퀴즈 오프라인 지원 — 같은 주소(github.io)의 다른 엽쌤 앱과 캐시 저장소를 함께 쓰므로 내 접두어 캐시만 지운다
-const CACHE = 'bingo-v16';
+const CACHE = 'bingo-v17';
 const CACHE_PREFIX = 'bingo-v';
 const CORE = [
   './',
@@ -28,7 +28,11 @@ const CORE = [
   './src/ui/shared.js',
   './src/ui/setup.js',
   './src/ui/editor.js',
+  './src/ui/editorCards.js',
+  './src/ui/editorShare.js',
   './src/ui/live.js',
+  './src/ui/liveHost.js',
+  './src/ui/liveStudent.js',
   './src/ui/modals.js',
   './src/ui/board.js',
   './src/ui/question.js',

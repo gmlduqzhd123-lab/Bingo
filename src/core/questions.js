@@ -190,6 +190,7 @@ export function parseQuestions(text) {
     }
     let a = rawA;
     let orderItems = null;
+    let matchPairs = null;
     const om = String(rawA || '').match(/^(?:순서|배열|order)\s*[:：]\s*(.+)$/i);
     if (om) {
       const seq = om[1].split(/\s*(?:>|→|->)\s*/).map(s => s.trim()).filter(Boolean);
@@ -198,8 +199,26 @@ export function parseQuestions(text) {
         a = orderItems.join(' → ');
       }
     }
-    const opts = !orderItems && wrong.length ? [a, ...wrong.filter(w => w !== a)].slice(0, 6) : null;
-    list.push({ q, a, opts: opts && opts.length > 1 ? opts : null, orderItems, explain, img, listen, pts, diff });
+    const mm = !orderItems ? String(rawA || '').match(/^(?:짝|매칭|연결|match)\s*[:：]\s*(.+)$/i) : null;
+    if (mm) {
+      const pairs = mm[1]
+        .split(/\s*[,;/]\s*/)
+        .map(seg => {
+          const hit = seg.match(/^(.+?)\s*(?:=|->|→)\s*(.+)$/);
+          if (!hit) return null;
+          const l = hit[1].trim();
+          const r = hit[2].trim();
+          return l && r ? { l, r } : null;
+        })
+        .filter(Boolean)
+        .slice(0, 4);
+      if (pairs.length >= 2) {
+        matchPairs = pairs;
+        a = pairs.map(p => `${p.l}=${p.r}`).join(', ');
+      }
+    }
+    const opts = !orderItems && !matchPairs && wrong.length ? [a, ...wrong.filter(w => w !== a)].slice(0, 6) : null;
+    list.push({ q, a, opts: opts && opts.length > 1 ? opts : null, orderItems, matchPairs, explain, img, listen, pts, diff });
   });
   return { list, errors };
 }
@@ -261,11 +280,13 @@ export function cleanupQuestionsText(rawText) {
 export function serializeQuestions(list) {
   const clean = s => String(s || '').replace(/\r?\n/g, ' ').replace(/\|/g, '｜').trim();
   return list.map(item => {
-    const ansCol = Array.isArray(item.orderItems) && item.orderItems.length >= 2
+    const isOrd = Array.isArray(item.orderItems) && item.orderItems.length >= 2;
+    const isMat = !isOrd && Array.isArray(item.matchPairs) && item.matchPairs.length >= 2;
+    const ansCol = isOrd
       ? '순서: ' + item.orderItems.map(clean).join(' > ')
-      : clean(item.a);
+      : (isMat ? '짝: ' + item.matchPairs.map(p => `${clean(p.l)}=${clean(p.r)}`).join(', ') : clean(item.a));
     const cols = [clean(item.q), ansCol];
-    if (!item.orderItems && item.opts && item.opts.length > 1) cols.push(...item.opts.slice(1).map(clean).filter(Boolean));
+    if (!isOrd && !isMat && item.opts && item.opts.length > 1) cols.push(...item.opts.slice(1).map(clean).filter(Boolean));
     if (item.listen && String(item.listen).trim()) {
       cols.push(item.listen === 'auto' ? '듣기' : '듣기: ' + clean(item.listen));
     }
@@ -274,6 +295,150 @@ export function serializeQuestions(list) {
     if (item.img && isSafeImageUrl(item.img)) cols.push('이미지: ' + item.img.trim());
     return cols.join(' | ');
   }).join('\n');
+}
+
+export function normalizeMatchAnswer(val) {
+  return String(val || '')
+    .split(/\s*[,;/]\s*/)
+    .map(seg => {
+      const m = seg.match(/^(.+?)\s*(?:=|->|→)\s*(.+)$/);
+      if (!m) return '';
+      return `${m[1].replace(/\s+/g, ' ').trim().toLowerCase()}=${m[2].replace(/\s+/g, ' ').trim().toLowerCase()}`;
+    })
+    .filter(Boolean)
+    .sort()
+    .join('|');
+}
+
+export function isLiveAnswerMatch(picked, correctAnswer, qPayload) {
+  if (!picked || !String(picked).trim()) return false;
+  if (qPayload?.isMatch) {
+    const np = normalizeMatchAnswer(picked);
+    const na = normalizeMatchAnswer(correctAnswer);
+    return !!(np && na && np === na);
+  }
+  if (qPayload?.isMc) {
+    const oxPick = normalizeOX(picked);
+    const oxAns = normalizeOX(correctAnswer);
+    return oxPick && oxAns ? oxPick === oxAns : picked === correctAnswer;
+  }
+  return matchShortAnswer(picked, correctAnswer, qPayload?.q || '');
+}
+
+const CLOZE_STOPWORDS = new Set([
+  '그리고', '그러나', '하지만', '그래서', '따라서', '또한', '또는', '매우', '가장', '모든', '어떤', '이런',
+  '우리', '함께', '서로', '때문', '위해', '통해', '대한', '있다', '없다', '한다', '된다', '이다', '것이다',
+  '있는', '없는', '하는', '되는', '많은', '작은', '좋은', '나쁜', '위하여', '대하여'
+]);
+
+const CLOZE_JOSA = ['으로부터', '로부터', '에서부터', '에게는', '한테는', '으로써', '로써', '에서는', '으로는', '으로서', '로서', '으로', '에서', '에게', '까지', '부터', '처럼', '만큼', '보다', '과의', '와의', '하고', '이라', '라는', '은', '는', '이', '가', '을', '를', '과', '와', '에', '로', '의', '도', '만'];
+
+function pickClozeTerm(sentence) {
+  const marked = sentence.match(/\[([^\[\]]{1,24})\]|\*\*([^*]{1,24})\*\*/);
+  if (marked) {
+    const raw = marked[0];
+    const term = (marked[1] || marked[2] || '').trim();
+    if (term) return { raw, term };
+  }
+  const tokens = sentence.match(/[가-힣A-Za-z0-9]+(?:℃|%|km|cm|mm|kg|m|g|년|월|일)?/g) || [];
+  let best = null;
+  let bestScore = -1;
+  for (const tok of tokens) {
+    let stem = tok;
+    if (/^[가-힣]{3,}$/.test(tok)) {
+      for (const j of CLOZE_JOSA) {
+        if (tok.endsWith(j) && tok.length - j.length >= 2) {
+          stem = tok.slice(0, tok.length - j.length);
+          break;
+        }
+      }
+    }
+    if (CLOZE_STOPWORDS.has(stem) || CLOZE_STOPWORDS.has(tok)) continue;
+    if (/^\d+$/.test(stem) && stem.length < 2) continue;
+    if (!/[가-힣]{2}|[A-Za-z]{4}|\d+(?:℃|%|km|cm|mm|kg|년|월|일)/.test(stem)) continue;
+    let sc = Math.min(8, stem.length);
+    if (/[가-힣]{2,6}$/.test(stem)) sc += 3;
+    if (/\d/.test(stem)) sc += 2;
+    if (sc > bestScore) {
+      bestScore = sc;
+      best = { raw: stem, term: stem };
+    }
+  }
+  return best;
+}
+
+export function generateClozeFromPassage(rawText, { maxQuestions = 15, preferMc = true } = {}) {
+  const cleaned = String(rawText || '').replace(/\r\n/g, '\n').trim();
+  if (!cleaned) return { text: '', count: 0, items: [] };
+  const sentences = cleaned
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map(s => s.replace(/\s+/g, ' ').trim())
+    .filter(s => s.length >= 8);
+
+  const items = [];
+  const usedAnswers = new Set();
+  for (const sent of sentences) {
+    if (items.length >= maxQuestions) break;
+    const hit = pickClozeTerm(sent);
+    if (!hit || !hit.term || usedAnswers.has(hit.term)) continue;
+    const idx = sent.indexOf(hit.raw);
+    if (idx < 0) continue;
+    const q = (sent.slice(0, idx) + '____' + sent.slice(idx + hit.raw.length))
+      .replace(/\[([^\[\]]+)\]/g, '$1')
+      .replace(/\|/g, '｜')
+      .trim();
+    usedAnswers.add(hit.term);
+    items.push({ q, a: hit.term, opts: null, explain: '', img: '', listen: '', pts: 0 });
+  }
+
+  const allAnswers = items.map(it => it.a);
+  if (preferMc && allAnswers.length >= 4) {
+    items.forEach((it, i) => {
+      const distractors = allAnswers.filter((a, j) => j !== i && a !== it.a).slice(0, 3);
+      if (distractors.length >= 2) it.opts = [it.a, ...distractors];
+    });
+  }
+
+  return {
+    text: serializeQuestions(items),
+    count: items.length,
+    items
+  };
+}
+
+export function diagnoseQuestions(list) {
+  const warnings = [];
+  const summary = { dupOpts: 0, lengthBias: 0, longPrompt: 0, fewOpts: 0 };
+  (Array.isArray(list) ? list : []).forEach((item, idx) => {
+    const num = idx + 1;
+    if (String(item.q || '').length > 110) {
+      summary.longPrompt++;
+      warnings.push({ idx, code: 'longPrompt', msg: `${num}번 문제가 길어요(${item.q.length}자) — 교실 화면 가독성을 위해 줄여 보세요` });
+    }
+    if (Array.isArray(item.opts) && item.opts.length > 1) {
+      const normSet = item.opts.map(o => String(o || '').trim().toLowerCase());
+      if (new Set(normSet).size < normSet.length) {
+        summary.dupOpts++;
+        warnings.push({ idx, code: 'dupOpts', msg: `${num}번 문제에 똑같은 보기가 중복되어 있어요` });
+      }
+      if (!isOXQuestion(item)) {
+        if (item.opts.length === 2) {
+          summary.fewOpts++;
+          warnings.push({ idx, code: 'fewOpts', msg: `${num}번 객관식 보기가 2개뿐이에요 (오답을 추가하거나 OX/주관식 권장)` });
+        }
+        const aLen = String(item.a || '').trim().length;
+        const wrongs = item.opts.slice(1).map(w => String(w || '').trim().length).filter(n => n > 0);
+        if (wrongs.length) {
+          const avgW = wrongs.reduce((s, n) => s + n, 0) / wrongs.length;
+          if (aLen >= 4 && (aLen >= avgW * 2.1 || (avgW >= 5 && aLen <= avgW * 0.42))) {
+            summary.lengthBias++;
+            warnings.push({ idx, code: 'lengthBias', msg: `${num}번 정답 길이(${aLen}자)가 오답 평균(${avgW.toFixed(0)}자)과 크게 달라 찍기 쉬워요` });
+          }
+        }
+      }
+    }
+  });
+  return { warnings, summary };
 }
 
 export function matchShortAnswer(input, answer, question = '') {

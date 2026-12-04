@@ -110,6 +110,24 @@ export const MODE_PRESETS = [
     label: '📚 차분한 복습',
     desc: '5×5 · 보상 OFF · 수동 넘김',
     vals: { boardSize: 5, tilePts: 10, bingoPts: 30, golden: 0, timer: 0, roundLimit: 0, bingoGoal: 0, wrongMode: 'reveal', shuffle: true, rewards: false, penalties: false, strong: false, autoNext: false }
+  },
+  {
+    id: 'boss',
+    label: '🐉 협동 보스전',
+    desc: '우리 반 vs 보스 · 4×4 · 20초',
+    vals: { playMode: 'coop', aiLevel: 'normal', boardSize: 4, tilePts: 10, bingoPts: 30, golden: 2, timer: 20, gameTimeLimit: 0, rewards: true, penalties: false, comboBonus: true }
+  },
+  {
+    id: 'timeattack',
+    label: '⏱️ 5분 타임어택',
+    desc: '전체 5분 · 15초 · 자동 넘김',
+    vals: { gameTimeLimit: 300, timer: 15, autoNext: true, bingoPts: 30, rewards: true }
+  },
+  {
+    id: 'listen',
+    label: '🎧 영어 듣기 수업',
+    desc: '듣기 모드 · 자동 읽기 · 어휘 세트',
+    vals: { listeningMode: true, ttsAuto: true, setId: 'eng_mid' }
   }
 ];
 

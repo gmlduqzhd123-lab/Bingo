@@ -248,12 +248,13 @@ export function openQuestion(i, stealOpts = null) {
   const origTurn = isSteal ? stealOpts.origTurn : S.turn;
   let team = S.teams[actorIdx];
   const isOrder = Array.isArray(q.orderItems) && q.orderItems.length >= 2;
-  const isOX = !isOrder && isOXQuestion(q);
-  const opts = isOrder ? null : (isOX ? ['O', 'X'] : (q.opts ? shuffle([...q.opts]) : null));
+  const isMatch = !isOrder && Array.isArray(q.matchPairs) && q.matchPairs.length >= 2;
+  const isOX = !isOrder && !isMatch && isOXQuestion(q);
+  const opts = isOrder || isMatch ? null : (isOX ? ['O', 'X'] : (q.opts ? shuffle([...q.opts]) : null));
   const isSolo = S.settings.playMode === 'solo';
-  const isSoloSA = !isOrder && !isOX && !opts && (isSolo || S.settings.playMode === 'coop') && !team.isAI;
-  const canHintMC = !!(!isOrder && !isOX && opts && opts.length >= 4 && S.settings.hint5050 && (team.hintsLeft || 0) > 0);
-  const canHintSA = !!(!isOrder && !isOX && !opts && S.settings.hint5050 && (team.hintsLeft || 0) > 0 && makeChosungHint(q.a));
+  const isSoloSA = !isOrder && !isMatch && !isOX && !opts && (isSolo || S.settings.playMode === 'coop') && !team.isAI;
+  const canHintMC = !!(!isOrder && !isMatch && !isOX && opts && opts.length >= 4 && S.settings.hint5050 && (team.hintsLeft || 0) > 0);
+  const canHintSA = !!(!isOrder && !isMatch && !isOX && !opts && S.settings.hint5050 && (team.hintsLeft || 0) > 0 && makeChosungHint(q.a));
   const longCls = q.q.length > 65 ? ' long' : '';
   const isListening = !!(S.settings.listeningMode || q.listen);
   const speechSrc = q.listen && q.listen !== 'auto' ? q.listen : q.q;
@@ -268,6 +269,8 @@ export function openQuestion(i, stealOpts = null) {
       q: q.q,
       opts,
       isMc: !!opts,
+      isMatch,
+      matchPairs: isMatch ? q.matchPairs : null,
       img: q.img || '',
       timerSec: S.settings.timer || 0,
       startedAt: Date.now()
@@ -276,7 +279,26 @@ export function openQuestion(i, stealOpts = null) {
 
   let bodyOptsHtml = '';
   const shuffledOrder = isOrder ? shuffle([...q.orderItems]) : [];
-  if (isOrder) {
+  const matchLefts = isMatch ? q.matchPairs.map(p => p.l) : [];
+  const matchRights = isMatch ? shuffle(q.matchPairs.map(p => p.r)) : [];
+  if (isMatch) {
+    bodyOptsHtml = `
+      <div class="q-match-wrap">
+        <div class="q-match-grid" id="q-match-grid">
+          <div class="q-match-col" id="q-match-left">
+            ${matchLefts.map((l, li) => `<button type="button" class="q-match-btn" data-ml="${li}"><b>${li + 1}</b> ${formatRichText(l)}</button>`).join('')}
+          </div>
+          <div class="q-match-col" id="q-match-right">
+            ${matchRights.map((r, ri) => `<button type="button" class="q-match-btn" data-mr="${ri}">${formatRichText(r)}</button>`).join('')}
+          </div>
+        </div>
+        <div class="q-order-ctrl">
+          <button type="button" class="pbtn sm white" id="q-match-reset">↩ 다시 연결</button>
+          <button type="button" class="pbtn gold" id="q-match-submit" disabled>✅ 짝짓기 제출</button>
+        </div>
+      </div>
+      <div class="q-answer" id="q-answer">정답 연결: <b>${formatRichText(q.a)}</b></div>`;
+  } else if (isOrder) {
     bodyOptsHtml = `
       <div class="q-order-wrap">
         <div class="q-order-slots" id="q-order-slots"><span class="hint" style="margin:0">아래 보기를 순서대로 눌러 채워 주세요</span></div>
@@ -324,7 +346,7 @@ export function openQuestion(i, stealOpts = null) {
     <div class="q-msg" id="q-msg"></div>
     <div id="q-steal-wrap"></div>
     <div class="q-actions" id="q-actions">
-      ${isOrder || isOX || opts ? '' : (isSoloSA ? '<button class="pbtn white" id="q-reveal">🤷 모르겠어요 (정답 보기)</button>' : '<button class="pbtn gold" id="q-reveal">👀 정답 보기<kbd class="kh">Space</kbd></button><button class="pbtn ok" id="q-ok">⭕ 맞혔어요<kbd class="kh">O</kbd></button><button class="pbtn bad" id="q-no">❌ 틀렸어요<kbd class="kh">X</kbd></button>')}
+      ${isOrder || isMatch || isOX || opts ? '' : (isSoloSA ? '<button class="pbtn white" id="q-reveal">🤷 모르겠어요 (정답 보기)</button>' : '<button class="pbtn gold" id="q-reveal">👀 정답 보기<kbd class="kh">Space</kbd></button><button class="pbtn ok" id="q-ok">⭕ 맞혔어요<kbd class="kh">O</kbd></button><button class="pbtn bad" id="q-no">❌ 틀렸어요<kbd class="kh">X</kbd></button>')}
       ${canHintMC ? `<button type="button" class="pbtn blue" id="q-hint">💡 보기 2개 지우기 (${team.hintsLeft})</button>` : ''}
       ${canHintSA ? `<button type="button" class="pbtn blue" id="q-sa-hint">💡 초성·철자 힌트 (${team.hintsLeft})</button>` : ''}
       ${isSteal ? '<button type="button" class="pbtn ghost" id="q-steal-skip">↩ 스틸 건너뛰기</button>' : (isSolo ? '' : '<button class="pbtn ghost" id="q-cancel">↩ 문제 닫기 (다른 칸 고르기)<kbd class="kh">Esc</kbd></button>')}
@@ -420,7 +442,7 @@ export function openQuestion(i, stealOpts = null) {
     if (answered) return;
     answered = true;
     stopTimer();
-    box.querySelectorAll('.q-opt,.q-ox-btn,#q-reveal,#q-ok,#q-no,#q-cancel,#q-steal-skip,#q-pause,#q-plus10,#q-sa-input,#q-sa-submit,#q-hint,#q-sa-hint').forEach(b => { b.disabled = true; });
+    box.querySelectorAll('.q-opt,.q-ox-btn,.q-match-btn,#q-match-reset,#q-match-submit,#q-order-reset,#q-order-submit,#q-reveal,#q-ok,#q-no,#q-cancel,#q-steal-skip,#q-pause,#q-plus10,#q-sa-input,#q-sa-submit,#q-hint,#q-sa-hint').forEach(b => { b.disabled = true; });
     revealExplain();
 
     const canSteal = !ok && !isSolo && !isSteal && S.settings.wrongMode === 'keep' && S.settings.stealOnWrong && S.teams.length >= 2;
@@ -502,7 +524,74 @@ export function openQuestion(i, stealOpts = null) {
     box.querySelectorAll('.q-opt').forEach(b => { if (opts[+b.dataset.k] === q.a) b.classList.add('right'); });
   };
 
-  if (isOrder) {
+  if (isMatch) {
+    let selLeft = -1;
+    const paired = {};
+    const drawMatch = () => {
+      const lEl = $('#q-match-left');
+      const rEl = $('#q-match-right');
+      const subBtn = $('#q-match-submit');
+      if (!lEl || !rEl) return;
+      lEl.innerHTML = matchLefts.map((l, li) => {
+        const cls = 'q-match-btn' + (selLeft === li ? ' sel' : '') + (paired[li] != null ? ' paired' : '');
+        return `<button type="button" class="${cls}" data-ml="${li}" ${answered ? 'disabled' : ''}><b>${li + 1}</b> ${formatRichText(l)}</button>`;
+      }).join('');
+      rEl.innerHTML = matchRights.map((r, ri) => {
+        const ownerEntry = Object.entries(paired).find(([, rv]) => rv === ri);
+        const owner = ownerEntry ? +ownerEntry[0] : -1;
+        const cls = 'q-match-btn' + (owner >= 0 ? ' paired' : '');
+        return `<button type="button" class="${cls}" data-mr="${ri}" ${answered ? 'disabled' : ''}>${owner >= 0 ? `<b>${owner + 1}</b> ` : ''}${formatRichText(r)}</button>`;
+      }).join('');
+      if (subBtn) subBtn.disabled = answered || Object.keys(paired).length < matchLefts.length;
+    };
+    $('#q-match-left').addEventListener('click', e => {
+      if (answered) return;
+      const b = e.target.closest('[data-ml]');
+      if (!b) return;
+      const li = +b.dataset.ml;
+      if (paired[li] != null && selLeft !== li) {
+        delete paired[li];
+        selLeft = li;
+      } else {
+        selLeft = selLeft === li ? -1 : li;
+      }
+      sfx('click');
+      drawMatch();
+    });
+    $('#q-match-right').addEventListener('click', e => {
+      if (answered) return;
+      const b = e.target.closest('[data-mr]');
+      if (!b) return;
+      const ri = +b.dataset.mr;
+      if (selLeft < 0) {
+        const prevOwner = Object.entries(paired).find(([, rv]) => rv === ri);
+        if (prevOwner) { delete paired[prevOwner[0]]; sfx('click'); drawMatch(); }
+        else toast('먼저 왼쪽 항목을 눌러 주세요');
+        return;
+      }
+      for (const [k, v] of Object.entries(paired)) if (v === ri) delete paired[k];
+      paired[selLeft] = ri;
+      selLeft = -1;
+      sfx('click');
+      drawMatch();
+    });
+    $('#q-match-reset').onclick = () => {
+      if (answered) return;
+      for (const k of Object.keys(paired)) delete paired[k];
+      selLeft = -1;
+      sfx('click');
+      drawMatch();
+    };
+    $('#q-match-submit').onclick = () => {
+      if (answered || Object.keys(paired).length < matchLefts.length) return;
+      const ok = q.matchPairs.every((pair, li) => matchRights[paired[li]] === pair.r);
+      $('#q-answer').classList.add('show');
+      if (ok) { sfx('correct'); vibrate(20); $('#q-msg').textContent = '⭕ 모두 알맞게 연결했어요!'; }
+      else { sfx('wrong'); vibrate([30, 40, 30]); $('#q-msg').textContent = '❌ 짝이 다른 항목이 있어요!'; }
+      finish(ok, ok ? 1000 : 1800);
+      drawMatch();
+    };
+  } else if (isOrder) {
     let picked = [];
     const drawOrder = () => {
       const slotsEl = $('#q-order-slots');
@@ -634,7 +723,7 @@ export function openQuestion(i, stealOpts = null) {
       if (leftMs <= 0) {
         stopTimer(); sfx('wrong'); $('#q-msg').textContent = '⏰ 시간 종료!';
         if (isOX || opts) { if (S.settings.wrongMode === 'reveal') revealMC(); finish(false, 1600); }
-        else if (isSoloSA) { $('#q-answer').classList.add('show'); finish(false, 1600); }
+        else if (isOrder || isMatch || isSoloSA) { $('#q-answer').classList.add('show'); finish(false, 1600); }
         else { $('#q-answer').classList.add('show'); revealExplain(); }
       }
     }, 100);

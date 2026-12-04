@@ -79,6 +79,7 @@ export async function gameOver(reason) {
     if (stars > 0 && S.setId && !S.customQuestions && S.setId !== '__weak_bank__') recordSetMastery(S.setId, stars, score(S, 0));
   }
   if (actions.render) actions.render();
+  if (app.liveRoom && actions.archiveLiveReport) actions.archiveLiveReport();
   sfx('fanfare');
   await announce('🏁 게임 끝!', reason, '', 2000);
   if (sid !== app.gameSession) return;
@@ -114,6 +115,11 @@ export function showResult() {
   }
   const certBtn = $('#r-export-cert');
   if (certBtn) certBtn.classList.toggle('hidden', !(S.settings.playMode === 'solo' || isCoopBossMode(S)));
+  const liveCsvBtn = $('#r-live-csv');
+  if (liveCsvBtn) {
+    const hasLiveData = !!(app.liveRoom || app.lastLiveReport);
+    liveCsvBtn.classList.toggle('hidden', !hasLiveData);
+  }
   const podOrder = order.length >= 3 ? [order[1], order[0], order[2], ...order.slice(3)] : [order[1], order[0]];
   const H = { 1: 220, 2: 165, 3: 120, 4: 92, 5: 76, 6: 66 };
   const M = { 1: '🥇', 2: '🥈', 3: '🥉', 4: '🎖️', 5: '🎖️', 6: '🎖️' };
@@ -299,6 +305,11 @@ export function initResult() {
         playMode: S.settings.playMode
       });
       if (ok) { sfx('coin'); toast('📜 복습 완료 인증서를 PNG로 저장했어요!'); }
+    };
+  }
+  if ($('#r-live-csv')) {
+    $('#r-live-csv').onclick = () => {
+      if (actions.exportLiveReportCsv) actions.exportLiveReportCsv();
     };
   }
 }

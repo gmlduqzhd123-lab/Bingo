@@ -76,7 +76,7 @@ export function startGame(opts = null) {
   const activeSet = customQs ? null : getSet(st.setId);
   const rawParsed = customQs ? customQs.map(q => ({ ...q, opts: q.opts ? [...q.opts] : null })) : parseQuestions(activeSet.text).list;
   const parsed = st.answerMode === 'force_sa'
-    ? rawParsed.map(q => (!q.orderItems && !isOXQuestion(q) && q.opts ? { ...q, opts: null } : q))
+    ? rawParsed.map(q => (!q.orderItems && !q.matchPairs && !isOXQuestion(q) && q.opts ? { ...q, opts: null } : q))
     : rawParsed;
   const setId = (opts && opts.setId) || (activeSet ? activeSet.id : st.setId);
   const qs = customQs

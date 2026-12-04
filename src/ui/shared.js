@@ -48,6 +48,7 @@ export const app = {
   qScale: Math.min(1.35, Math.max(0.8, Number(load('bq_qscale', 1)) || 1)),
   liveRoom: null,
   studentLive: null,
+  lastLiveReport: null,
   modalType: null,
   annFinish: null
 };
@@ -85,10 +86,31 @@ const I18N_MAP = {
     '#btn-report': '📈 내 공부 기록',
     '#btn-howto': '❓ 게임 방법',
     '#btn-keys': '⌨️ 단축키',
+    '#screen-setup .page-title': '⚙️ 게임 설정',
+    '#btn-howto2': '❓ 게임 방법',
+    '#btn-flashcards': '🃏 1분 플래시카드 예습',
+    '#btn-editor2': '📝 문제 세트 만들기 · 고치기',
+    '#btn-library2': '🏛️ 공개 창고',
+    '#btn-code-join2': '🔑 코드로 열기',
+    '#btn-solo-quick3': '🚀 3×3 쉬움 바로 체험!',
     '#btn-start': '🚩 게임 시작!',
+    '#screen-editor .page-title': '📝 문제 세트 만들기',
+    '#ed-back': '◀ 돌아가기',
+    '#ed-save': '💾 저장하기',
+    '#ed-use': '🚩 저장하고 이 세트로 게임하기',
+    '#ed-share': '🔗 코드·QR 공유',
+    '#ed-cloze-btn': '🪄 지문→빈칸 생성',
     '#g-home': '◀ 처음',
+    '#g-settings': '⚙️ 설정',
     '#g-end': '🏁 끝내기',
-    '#r-again': '🔁 같은 설정으로 다시'
+    '#r-again': '🔁 같은 설정으로 다시',
+    '#r-export-png': '🖼️ 결과 카드 저장(.png)',
+    '#r-export-cert': '📜 복습 인증서 저장(.png)',
+    '#r-live-csv': '📊 실시간 수업 리포트(.csv)',
+    '#r-board': '🗺️ 빙고판 보기',
+    '#ls-exit': '◀ 나가기',
+    '#cf-ok': '확인',
+    '#cf-cancel': '취소'
   },
   en: {
     '#btn-new': '👥 Team Battle (Class)',
@@ -101,12 +123,56 @@ const I18N_MAP = {
     '#btn-report': '📈 Study Report',
     '#btn-howto': '❓ How to Play',
     '#btn-keys': '⌨️ Shortcuts',
+    '#screen-setup .page-title': '⚙️ Game Setup',
+    '#btn-howto2': '❓ How to Play',
+    '#btn-flashcards': '🃏 1-Min Flashcards',
+    '#btn-editor2': '📝 Create / Edit Quiz Sets',
+    '#btn-library2': '🏛️ Public Library',
+    '#btn-code-join2': '🔑 Open by Code',
+    '#btn-solo-quick3': '🚀 Quick 3×3 Easy Start!',
     '#btn-start': '🚩 Start Game!',
+    '#screen-editor .page-title': '📝 Quiz Set Editor',
+    '#ed-back': '◀ Back',
+    '#ed-save': '💾 Save Set',
+    '#ed-use': '🚩 Save & Play This Set',
+    '#ed-share': '🔗 Share Code · QR',
+    '#ed-cloze-btn': '🪄 Passage → Cloze Quiz',
     '#g-home': '◀ Home',
+    '#g-settings': '⚙️ Settings',
     '#g-end': '🏁 Finish',
-    '#r-again': '🔁 Play Again'
+    '#r-again': '🔁 Play Again',
+    '#r-export-png': '🖼️ Save Result (.png)',
+    '#r-export-cert': '📜 Save Certificate (.png)',
+    '#r-live-csv': '📊 Live Class Report (.csv)',
+    '#r-board': '🗺️ View Board',
+    '#ls-exit': '◀ Leave',
+    '#cf-ok': 'OK',
+    '#cf-cancel': 'Cancel'
   }
 };
+
+const EN_PHRASES = {
+  correct: '⭕ Correct!',
+  wrong: '❌ Nice try!',
+  waiting: 'Waiting for classroom host signal...',
+  close: 'Close',
+  connected: '🟢 Connected',
+  reconnecting: '🟠 Reconnecting...',
+  error: '🔴 Connection Error',
+  connecting: '🟡 Connecting'
+};
+
+export function t(key, koFallback = '') {
+  if (app.setup?.settings?.lang === 'en' && EN_PHRASES[key]) return EN_PHRASES[key];
+  return koFallback;
+}
+
+export function liveStatusText(st) {
+  if (st === 'connected') return t('connected', '🟢 연결됨');
+  if (st === 'reconnecting') return t('reconnecting', '🟠 재연결 중...');
+  if (st === 'error') return t('error', '🔴 연결 오류');
+  return t('connecting', '🟡 연결 중');
+}
 
 export function applyLang(lang = 'ko') {
   const l = lang === 'en' ? 'en' : 'ko';

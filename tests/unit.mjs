@@ -13,7 +13,7 @@ const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 const coreMatch = sw.match(/const CORE = \[([\s\S]*?)\];/);
 assert(coreMatch, 'CORE array missing in sw.js');
 const coreEntries = [...coreMatch[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
-assert.equal(coreEntries.length, 34, `Expected 34 CORE entries, got ${coreEntries.length}`);
+assert.equal(coreEntries.length, 38, `Expected 38 CORE entries, got ${coreEntries.length}`);
 for (const e of coreEntries) {
   if (e === './') continue;
   const p = path.join(root, e.replace(/^\.\//, ''));
@@ -190,4 +190,41 @@ assert.equal(reduceLiveSimEvent(sim, 'card_vote', { alias: '민수', cardIdx: 1 
 const raceRes = reduceLiveSimEvent(sim, 'solo_progress', { alias: '민수', tiles: 3, bingos: 1, score: 60 });
 assert.equal(raceRes.newBingo, true);
 
-console.log('단위 테스트 통과: CORE 34종·세트 10종·순서/카훗임포트·보스전·퀘스트·실시간 시뮬레이션·정적 UI 무결성 정상');
+// 11. Matching pairs, Cloze generator, Diagnostics, Draft & Live Report CSV
+const {
+  normalizeMatchAnswer,
+  generateClozeFromPassage,
+  diagnoseQuestions
+} = await import('../src/core/questions.js');
+const matchParsed = parseQuestions('수도 짝짓기 | 짝: 한국=서울, 일본=도쿄, 프랑스=파리 | 해설: 나라와 수도').list[0];
+assert.equal(matchParsed.matchPairs.length, 3);
+assert(serializeQuestions([matchParsed]).includes('짝: 한국=서울, 일본=도쿄, 프랑스=파리'));
+assert.equal(normalizeMatchAnswer('일본=도쿄, 프랑스=파리, 한국=서울'), normalizeMatchAnswer('한국=서울, 일본=도쿄, 프랑스=파리'));
+
+const clozeRes = generateClozeFromPassage('식물이 빛으로 양분을 만드는 과정을 [광합성]이라고 합니다. 우리 몸에서 피를 돌게 하는 기관은 [심장]입니다.');
+assert.equal(clozeRes.count, 2);
+assert(clozeRes.text.includes('____') && clozeRes.text.includes('광합성'));
+
+const diag = diagnoseQuestions([
+  { q: '가'.repeat(120), a: '매우매우긴정답입니다람쥐', opts: ['매우매우긴정답입니다람쥐', '매우매우긴정답입니다람쥐'] },
+  { q: '보기 길이 편향 테스트?', a: '아주긴정답보기입니다람쥐', opts: ['아주긴정답보기입니다람쥐', '가', '나', '다'] }
+]);
+assert(diag.summary.longPrompt === 1 && diag.summary.dupOpts === 1 && diag.summary.fewOpts === 1 && diag.summary.lengthBias === 1);
+
+storage.saveEditorDraft({ id: 'set_1', name: '임시', text: '문제 | 답' });
+assert.equal(storage.loadEditorDraft().name, '임시');
+storage.clearEditorDraft();
+assert.equal(storage.loadEditorDraft(), null);
+
+const savedRep = storage.saveLiveReport({
+  code: 'AB12CD',
+  setName: '과학 퀴즈',
+  totalStudents: 1,
+  students: [{ alias: '민수', avatar: '🦊', teamName: '1팀', correct: 3, total: 4, maxStreak: 2, buzzes: 1 }],
+  hardQuestions: [{ q: '어려운 문제?', correct: 0, wrong: 2 }]
+});
+assert(savedRep && storage.loadLiveReports().length === 1);
+const repCsv = storage.buildLiveReportCsv(savedRep);
+assert(repCsv.includes('민수') && repCsv.includes('어려운 문제?'));
+
+console.log('단위 테스트 통과: CORE 38종·세트 10종·짝짓기/빈칸생성/품질진단·임시저장/리포트CSV·보스전·실시간 시뮬레이션 정상');

@@ -537,4 +537,14 @@ export function initBoard() {
   actions.toggleFullscreen = toggleFullscreen;
   actions.openQuickSettings = openQuickSettings;
   actions.openTeamManage = openTeamManage;
+  const legBtn = $('#btn-legend-toggle');
+  if (legBtn) {
+    legBtn.onclick = () => {
+      const leg = $('#board-legend');
+      if (!leg) return;
+      const open = leg.classList.toggle('open');
+      legBtn.setAttribute('aria-expanded', String(open));
+      legBtn.textContent = open ? 'ℹ️ 점수·아이콘 안내 ▴' : 'ℹ️ 점수·아이콘 안내 ▾';
+    };
+  }
 }

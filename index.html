@@ -127,42 +127,52 @@
     </button>
     <div id="adv-panel" class="hidden">
       <div class="preset-bar" id="preset-bar"></div>
-      <div class="adv-grid">
-        <div class="panel">
-          <h3>🎯 점수 · 화면</h3>
+      <div class="adv-tabs" id="adv-tabs" role="tablist" aria-label="세부 설정 분류">
+        <button type="button" class="adv-tab on" data-advtab="time" role="tab" aria-selected="true">⏱️ 시간·모드</button>
+        <button type="button" class="adv-tab" data-advtab="score" role="tab" aria-selected="false">🎯 점수·승리</button>
+        <button type="button" class="adv-tab" data-advtab="reward" role="tab" aria-selected="false">🃏 보상·이벤트</button>
+        <button type="button" class="adv-tab" data-advtab="access" role="tab" aria-selected="false">🔊 음성·접근성</button>
+      </div>
+      <div class="adv-panes panel">
+        <div class="adv-pane" data-advpane="time">
+          <div class="opt-row"><label>제한 시간<small>시간이 끝나면 객관식·1인 주관식은 오답 처리</small></label><select data-opt="timer"><option value="0">없음</option><option value="15">15초</option><option value="20">20초</option><option value="30">30초</option><option value="60">60초</option></select></div>
+          <div class="opt-row"><label>⚡ 전체 제한 시간 (타임어택)<small>시간이 다 되면 그 시점 점수로 즉시 승부 결정</small></label><select data-opt="gameTimeLimit"><option value="0">없음</option><option value="180">3분 타임어택</option><option value="300">5분 타임어택</option><option value="600">10분 타임어택</option></select></div>
+          <div class="opt-row"><label>📝 풀이 방식 전환<small>객관식 세트를 주관식으로 바꿔 2차시 복습 가능</small></label><select data-opt="answerMode"><option value="default">문제 원래대로</option><option value="force_sa">모두 주관식으로 풀기</option></select></div>
+          <div class="opt-row"><label>틀렸을 때<small>틀린 칸을 어떻게 할까요?</small></label><select data-opt="wrongMode"><option value="keep">칸 그대로 (다른 팀이 다시 도전)</option><option value="reveal">정답 공개 후 빈 땅이 됨</option></select></div>
+          <div class="opt-row"><label for="o-steal">⚡ 오답 스틸 찬스<small>팀 대결에서 틀리면 다른 팀이 바로 도전 (칸 유지 모드)</small></label><input type="checkbox" id="o-steal" data-opt="stealOnWrong"></div>
+          <div class="opt-row"><label for="o-autonext">정답 후 자동 넘김<small>끄면 ‘다음으로’ 버튼을 눌러 설명 후 넘어가요</small></label><input type="checkbox" id="o-autonext" data-opt="autoNext"></div>
+          <div class="opt-row"><label for="o-pool">♻️ 안 푼 문제 우선 출제<small>문제가 많을 때 이전 판에 안 나온 문제부터 출제</small></label><input type="checkbox" id="o-pool" data-opt="poolNoRepeat"></div>
+          <div class="opt-row"><label for="o-shuffle">문제 순서 섞기<small>끄면 1번 칸부터 문제 순서대로 놓여요</small></label><input type="checkbox" id="o-shuffle" data-opt="shuffle"></div>
+        </div>
+        <div class="adv-pane hidden" data-advpane="score">
           <div class="opt-row"><label>칸 점수<small>문제를 맞혀 칸을 차지하면 얻는 점수</small></label><select data-opt="tilePts"><option value="5">5점</option><option value="10">10점</option><option value="20">20점</option></select></div>
           <div class="opt-row"><label>빙고 점수<small>가로·세로·대각선 한 줄을 모두 차지하면</small></label><select data-opt="bingoPts"><option value="20">20점</option><option value="30">30점</option><option value="50">50점</option><option value="100">100점</option></select></div>
+          <div class="opt-row"><label>💎 칸마다 다른 점수<small>위치·난이도에 따라 10·20·30점으로 달라져요</small></label><input type="checkbox" id="o-jeopardy" data-opt="jeopardyPts"></div>
+          <div class="opt-row"><label>라운드 제한<small>모든 팀이 한 번씩 하면 1라운드</small></label><select data-opt="roundLimit"><option value="0">없음 (칸이 모두 열릴 때까지)</option><option value="4">4라운드</option><option value="6">6라운드</option><option value="8">8라운드</option><option value="10">10라운드</option><option value="12">12라운드</option></select></div>
+          <div class="opt-row"><label>목표 빙고 (먼저 승리)<small>지정한 줄 수를 먼저 완성하면 바로 게임 종료</small></label><select data-opt="bingoGoal"><option value="0">없음 (끝까지 대결)</option><option value="1">1줄 먼저 달성</option><option value="2">2줄 먼저 달성</option><option value="3">3줄 먼저 달성</option></select></div>
+          <div class="opt-row"><label for="o-combo">🔥 3연속 콤보 보너스<small>3문제 이상 연속 정답 시 매번 +5점 추가</small></label><input type="checkbox" id="o-combo" data-opt="comboBonus"></div>
+          <div class="opt-row"><label for="o-reach">빙고 직전 힌트<small>1칸만 남으면 빙고 되는 칸을 🔥로 표시</small></label><input type="checkbox" id="o-reach" data-opt="reachHint"></div>
+        </div>
+        <div class="adv-pane hidden" data-advpane="reward">
           <div class="opt-row"><label>황금 칸<small>숨겨진 칸 · 열면 2칸만큼 점수</small></label><select data-opt="golden"><option value="0">없음</option><option value="1">1개</option><option value="2">2개</option><option value="3">3개</option><option value="5">5개</option></select></div>
+          <div class="opt-row"><label for="o-rewards">보상 카드<small>정답을 맞히면 카드 3장 중 1장 뽑기</small></label><input type="checkbox" id="o-rewards" data-opt="rewards"></div>
+          <div class="opt-row"><label for="o-penalties">벌칙 카드 섞기<small>꽝, 점수 -10, 지진, 벌칙 미션 등</small></label><input type="checkbox" id="o-penalties" data-opt="penalties"></div>
+          <div class="opt-row"><label for="o-strong">강력 카드 섞기<small>💣 폭탄, 🔀 점수 체인지 (역전이 쉬워져요)</small></label><input type="checkbox" id="o-strong" data-opt="strong"></div>
+          <div class="opt-row"><label for="o-hint50">💡 힌트 찬스 쓰기<small>객관식은 보기 2개 지우기 · 주관식은 초성 힌트 (1회)</small></label><input type="checkbox" id="o-hint50" data-opt="hint5050"></div>
+          <div class="opt-row"><label for="o-catchup">⚡ 역전 응원 보너스<small>30점 이상 뒤처질 때 좋은 카드가 나올 확률이 높아져요</small></label><input type="checkbox" id="o-catchup" data-opt="catchupBoost"></div>
+        </div>
+        <div class="adv-pane hidden" data-advpane="access">
           <div class="opt-row"><label>배경 테마<small>수업 분위기나 교실 조명에 맞춰 고르세요</small></label><select data-opt="theme"><option value="forest">🍂 가을 숲</option><option value="ocean">🌊 바닷속</option><option value="space">🚀 우주 (다크)</option><option value="chalkboard">🖍️ 칠판 다크</option></select></div>
           <div class="opt-row"><label>배경 음악 분위기<small>활기찬 대결풍 또는 차분한 복습풍</small></label><select data-opt="bgmStyle"><option value="upbeat">🎶 활기찬 대결</option><option value="calm">🎵 차분한 복습</option></select></div>
           <div class="opt-row"><label for="o-ttsauto">🔊 문제 자동 읽어주기<small>문제가 열리면 자동으로 한 번 읽어 줘요</small></label><input type="checkbox" id="o-ttsauto" data-opt="ttsAuto"></div>
           <div class="opt-row"><label>읽기 속도<small>저학년·영어 듣기 수업에 맞춰 조절</small></label><select data-opt="ttsRate"><option value="0.8">🐢 천천히</option><option value="1">보통</option><option value="1.15">🐇 빠르게</option></select></div>
-          <div class="opt-row"><label for="o-reach">빙고 직전 힌트<small>1칸만 남으면 빙고 되는 칸을 🔥로 표시</small></label><input type="checkbox" id="o-reach" data-opt="reachHint"></div>
-          <div class="opt-row"><label for="o-combo">🔥 3연속 콤보 보너스<small>3문제 이상 연속 정답 시 매번 +5점 추가</small></label><input type="checkbox" id="o-combo" data-opt="comboBonus"></div>
+          <div class="opt-row"><label for="o-listen">🎧 듣기 평가 모드<small>문제 글을 숨기고 🔊 음성 재생 중심으로 출제</small></label><input type="checkbox" id="o-listen" data-opt="listeningMode"></div>
           <div class="opt-row"><label for="o-bigscreen">🖥️ 전자칠판 대형 모드<small>교실 TV·프로젝터용 큰 글자·고대비 보기</small></label><input type="checkbox" id="o-bigscreen" data-opt="bigScreen"></div>
           <div class="opt-row"><label for="o-cb">👁️ 색약 친화 고대비 색상<small>모든 팀 색상을 색약에도 뚜렷하게 구분해요</small></label><input type="checkbox" id="o-cb" data-opt="colorblind"></div>
           <div class="opt-row"><label for="o-motion">애니메이션 줄이기<small>반짝임·흔들림 효과를 끄고 차분하게 진행</small></label><input type="checkbox" id="o-motion" data-opt="reduceMotion"></div>
         </div>
-        <div class="panel">
-          <h3>🎲 진행 · 카드 규칙</h3>
-          <div class="opt-row"><label>제한 시간<small>시간이 끝나면 객관식·1인 주관식은 오답 처리</small></label><select data-opt="timer"><option value="0">없음</option><option value="15">15초</option><option value="20">20초</option><option value="30">30초</option><option value="60">60초</option></select></div>
-          <div class="opt-row"><label>⚡ 전체 제한 시간 (타임어택)<small>시간이 다 되면 그 시점 점수로 즉시 승부 결정</small></label><select data-opt="gameTimeLimit"><option value="0">없음</option><option value="180">3분 타임어택</option><option value="300">5분 타임어택</option><option value="600">10분 타임어택</option></select></div>
-          <div class="opt-row"><label>📝 풀이 방식 전환<small>객관식 세트를 주관식으로 바꿔 2차시 복습 가능</small></label><select data-opt="answerMode"><option value="default">문제 원래대로</option><option value="force_sa">모두 주관식으로 풀기</option></select></div>
-          <div class="opt-row"><label>라운드 제한<small>모든 팀이 한 번씩 하면 1라운드</small></label><select data-opt="roundLimit"><option value="0">없음 (칸이 모두 열릴 때까지)</option><option value="4">4라운드</option><option value="6">6라운드</option><option value="8">8라운드</option><option value="10">10라운드</option><option value="12">12라운드</option></select></div>
-          <div class="opt-row"><label>목표 빙고 (먼저 승리)<small>지정한 줄 수를 먼저 완성하면 바로 게임 종료</small></label><select data-opt="bingoGoal"><option value="0">없음 (끝까지 대결)</option><option value="1">1줄 먼저 달성</option><option value="2">2줄 먼저 달성</option><option value="3">3줄 먼저 달성</option></select></div>
-          <div class="opt-row"><label>틀렸을 때<small>틀린 칸을 어떻게 할까요?</small></label><select data-opt="wrongMode"><option value="keep">칸 그대로 (다른 팀이 다시 도전)</option><option value="reveal">정답 공개 후 빈 땅이 됨</option></select></div>
-          <div class="opt-row"><label for="o-steal">⚡ 오답 스틸 찬스<small>팀 대결에서 틀리면 다른 팀이 바로 도전 (칸 유지 모드)</small></label><input type="checkbox" id="o-steal" data-opt="stealOnWrong"></div>
-          <div class="opt-row"><label for="o-listen">🎧 듣기 평가 모드<small>문제 글을 숨기고 🔊 음성 재생 중심으로 출제</small></label><input type="checkbox" id="o-listen" data-opt="listeningMode"></div>
-          <div class="opt-row"><label for="o-jeopardy">💎 칸마다 다른 점수<small>위치·난이도에 따라 10·20·30점으로 달라져요</small></label><input type="checkbox" id="o-jeopardy" data-opt="jeopardyPts"></div>
-          <div class="opt-row"><label for="o-pool">♻️ 안 푼 문제 우선 출제<small>문제가 많을 때 이전 판에 안 나온 문제부터 출제</small></label><input type="checkbox" id="o-pool" data-opt="poolNoRepeat"></div>
-          <div class="opt-row"><label for="o-autonext">정답 후 자동 넘김<small>끄면 ‘다음으로’ 버튼을 눌러 설명 후 넘어가요</small></label><input type="checkbox" id="o-autonext" data-opt="autoNext"></div>
-          <div class="opt-row"><label for="o-hint50">💡 힌트 찬스 쓰기<small>객관식은 보기 2개 지우기 · 주관식은 초성 힌트 (1회)</small></label><input type="checkbox" id="o-hint50" data-opt="hint5050"></div>
-          <div class="opt-row"><label for="o-catchup">⚡ 역전 응원 보너스<small>30점 이상 뒤처질 때 좋은 카드가 나올 확률이 높아져요</small></label><input type="checkbox" id="o-catchup" data-opt="catchupBoost"></div>
-          <div class="opt-row"><label for="o-shuffle">문제 순서 섞기<small>끄면 1번 칸부터 문제 순서대로 놓여요</small></label><input type="checkbox" id="o-shuffle" data-opt="shuffle"></div>
-          <div class="opt-row"><label for="o-rewards">보상 카드<small>정답을 맞히면 카드 3장 중 1장 뽑기</small></label><input type="checkbox" id="o-rewards" data-opt="rewards"></div>
-          <div class="opt-row"><label for="o-penalties">벌칙 카드 섞기<small>꽝, 점수 -10, 지진, 벌칙 미션 등</small></label><input type="checkbox" id="o-penalties" data-opt="penalties"></div>
-          <div class="opt-row"><label for="o-strong">강력 카드 섞기<small>💣 폭탄, 🔀 점수 체인지 (역전이 쉬워져요)</small></label><input type="checkbox" id="o-strong" data-opt="strong"></div>
-          <div class="ed-btns"><button type="button" class="pbtn sm white" id="btn-rw-custom">🃏 보상 카드 세부 선택</button></div>
+        <div class="adv-footer">
+          <button type="button" class="pbtn sm white" id="btn-rw-custom">🃏 보상 카드 세부 선택</button>
         </div>
       </div>
     </div>
@@ -199,6 +209,7 @@
         <button type="button" data-edmode="cards">🧩 카드별 편집</button>
       </div>
       <input class="ed-field" id="ed-name" maxlength="30" placeholder="문제 세트 이름 (예: 5학년 과학 - 식물의 구조)">
+      <div id="ed-draft-bar" class="ed-draft-bar hidden" role="status"></div>
       <div id="ed-text-wrap">
         <div class="ed-quick-bar" aria-label="서식 빠르게 넣기">
           <button type="button" class="ed-qchip" data-edins=" | ">| 구분자</button>
@@ -207,6 +218,7 @@
           <button type="button" class="ed-qchip" data-edwrap="**">**강조**</button>
           <button type="button" class="ed-qchip" data-edins="____">____ 빈칸</button>
           <button type="button" class="ed-qchip" data-edins=" | 순서: 1단계 > 2단계 > 3단계">🔢 순서 배열</button>
+          <button type="button" class="ed-qchip" data-edins=" | 짝: 한국=서울, 일본=도쿄, 프랑스=파리">🔗 짝짓기</button>
           <button type="button" class="ed-qchip" data-edins=" | 듣기">🎧 듣기</button>
         </div>
         <textarea class="ed-field" id="ed-text" style="margin-top:8px" placeholder="여기에 문제를 붙여 넣으세요.&#10;&#10;식물이 햇빛을 받아 스스로 양분을 만드는 과정은? | 광합성 | 증산 작용 | 호흡 | 소화 | 해설: 빛 에너지를 이용해 양분을 만들어요.&#10;우리 몸에서 피를 온몸으로 보내는 기관은? | 심장"></textarea>
@@ -218,6 +230,9 @@
             <option value="all">전체 보기</option>
             <option value="mc">객관식만</option>
             <option value="sa">주관식만</option>
+            <option value="ox">OX만</option>
+            <option value="order">순서 배열만</option>
+            <option value="match">짝짓기만</option>
             <option value="inc">미완성만</option>
           </select>
         </div>
@@ -243,6 +258,7 @@
         <div class="ed-tool-group">
           <button class="pbtn sm white" id="ed-paste">📋 붙여넣기</button>
           <button class="pbtn sm white" id="ed-cleanup">🧹 형식 정리</button>
+          <button class="pbtn sm blue" id="ed-cloze-btn">🪄 지문→빈칸 생성</button>
           <button class="pbtn sm white" id="ed-sample">📋 예시 문제 넣기</button>
           <button class="pbtn sm white" id="ed-new">🆕 새로 쓰기</button>
         </div>
@@ -339,6 +355,7 @@
         <div class="board" id="board"></div>
         <svg class="bingo-svg" id="bingo-svg" aria-hidden="true"></svg>
       </div>
+      <button type="button" class="legend-toggle" id="btn-legend-toggle" aria-expanded="false">ℹ️ 점수·아이콘 안내 ▾</button>
       <div id="board-legend" class="board-legend" aria-label="기호와 점수 안내"></div>
     </main>
     <aside class="side right" id="side-right"></aside>
@@ -360,6 +377,7 @@
   <div class="res-secondary-row">
     <button class="pbtn ok" id="r-export-png">🖼️ 결과 카드 저장(.png)</button>
     <button class="pbtn blue hidden" id="r-export-cert">📜 복습 인증서 저장(.png)</button>
+    <button class="pbtn blue hidden" id="r-live-csv">📊 실시간 수업 리포트(.csv)</button>
     <button class="pbtn white" id="r-hof-save">🏆 명예의 전당 기록</button>
     <button class="pbtn white" id="r-hof-view">📜 명예의 전당</button>
     <button class="pbtn white" id="r-board">🗺️ 빙고판 보기</button>
