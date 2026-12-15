@@ -1,5 +1,6 @@
 import { TEAM_PRESETS, EMOJIS, MODE_PRESETS, REWARDS } from '../data/sets.js';
-import { parseQuestions } from '../core/questions.js';
+import { GRADE_FILTERS, SUBJECT_FILTERS, matchesGradeFilter } from '../data/curriculum.js';
+import { parseQuestions, isOXQuestion } from '../core/questions.js';
 import { shuffle } from '../core/engine.js';
 import {
   allSets,
@@ -36,9 +37,21 @@ import {
 } from './shared.js';
 
 let setFilter = 'all';
+let setGradeFilter = 'all';
 let setQuery = '';
 let emoTargetIdx = null;
 let selectedProfileId = '';
+
+export function setSetupSetFilters({ grade, subject, query } = {}) {
+  if (typeof grade === 'string') setGradeFilter = grade;
+  if (typeof subject === 'string') setFilter = subject;
+  if (typeof query === 'string') {
+    setQuery = query;
+    const inp = $('#set-search');
+    if (inp) inp.value = query;
+  }
+  renderSetPicker();
+}
 
 function isPresetMatch(p) {
   return Object.entries(p.vals).every(([k, v]) => app.setup.settings[k] === v);
@@ -103,9 +116,18 @@ function renderSetPicker() {
 
   const favs = loadFavorites();
   const mastery = loadSetMastery();
-  const subjects = ['상식', '과학', '수학', '사회', '국어', '영어', '정보', '안전'];
+  const subjects = SUBJECT_FILTERS;
+
+  const gradeEl = $('#set-grade-filters');
+  if (gradeEl) {
+    gradeEl.innerHTML = GRADE_FILTERS.map(g => {
+      const cnt = g.id === 'all' ? sets.length : sets.filter(s => matchesGradeFilter(s, g.id)).length;
+      return `<button type="button" class="set-grade-btn ${setGradeFilter === g.id ? 'on' : ''}" data-gfilter="${g.id}">${g.label}${g.id === 'all' ? '' : ` <small>(${cnt})</small>`}</button>`;
+    }).join('');
+  }
+
   const filterTabs = [
-    { id: 'all', label: '전체' },
+    { id: 'all', label: '전체 교과' },
     { id: 'fav', label: `⭐ 즐겨찾기${favs.length ? ` (${favs.length})` : ''}` },
     ...subjects.map(s => ({ id: s, label: s })),
     { id: 'custom', label: '내 세트' }
@@ -114,11 +136,12 @@ function renderSetPicker() {
 
   const q = setQuery.trim().toLowerCase();
   const filtered = sets.filter(s => {
+    if (!matchesGradeFilter(s, setGradeFilter)) return false;
     if (setFilter === 'fav' && !favs.includes(s.id)) return false;
     if (setFilter === 'custom' && s.builtin) return false;
     if (subjects.includes(setFilter) && s.subject !== setFilter) return false;
     if (q) {
-      const hay = `${s.name} ${s.subject || ''} ${s.grade || ''} ${s.shareCode || ''}`.toLowerCase();
+      const hay = `${s.name} ${s.subject || ''} ${s.grade || ''} ${s.curriculum || ''} ${s.lessonTip || ''} ${s.shareCode || ''}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -131,15 +154,20 @@ function renderSetPicker() {
         const isFav = favs.includes(s.id);
         const m = mastery[s.id];
         const starsHtml = m && m.stars ? `<span class="set-stars" title="최고 ${m.bestScore}점">${'★'.repeat(m.stars)}${'☆'.repeat(3 - m.stars)}</span>` : '';
-        const tag = s.builtin ? `${s.subject || '기본'}${s.grade ? '·' + s.grade : ''}` : (s.shareCode ? `☁️ ${s.shareCode}` : '내 세트');
+        const customMeta = [s.subject, s.grade].filter(Boolean).join('·');
+        const tag = s.builtin
+          ? `${s.subject || '기본'}${s.grade ? '·' + s.grade : ''}`
+          : (s.shareCode ? `☁️ ${s.shareCode}` : (customMeta ? `내 세트·${customMeta}` : '내 세트'));
+        const stdHtml = s.curriculum ? `<div class="set-card-std" title="${esc(s.curriculum)}">📘 ${esc(s.curriculum)}</div>` : '';
         return `
           <div class="set-card ${s.id === st.setId ? 'on' : ''}" data-pickset="${esc(s.id)}" role="button" tabindex="0">
             <button type="button" class="set-pin ${isFav ? 'on' : ''}" data-pin="${esc(s.id)}" title="${isFav ? '즐겨찾기 해제' : '즐겨찾기 추가'}" aria-label="즐겨찾기">${isFav ? '⭐' : '☆'}</button>
             <div class="set-card-title">${esc(s.name)}</div>
             <div class="set-card-meta"><span>${esc(tag)}</span><span>· ${cnt}문제</span>${starsHtml}</div>
+            ${stdHtml}
           </div>`;
       }).join('')
-    : '<div class="hint" style="grid-column:1/-1;text-align:center;padding:14px">조건에 맞는 문제 세트가 없어요.</div>';
+    : '<div class="hint" style="grid-column:1/-1;text-align:center;padding:14px">조건에 맞는 문제 세트가 없어요. 학년군이나 교과 필터를 ‘전체’로 바꿔 보세요.</div>';
 }
 
 export function renderSetup() {
@@ -199,19 +227,36 @@ export function renderSetup() {
 
   renderSetPicker();
 
-  const p = parseQuestions(getSet(st.setId).text).list;
-  const mc = p.filter(q => q.opts).length;
+  const curSet = getSet(st.setId);
+  const p = parseQuestions(curSet.text).list;
+  const orderCnt = p.filter(q => Array.isArray(q.orderItems) && q.orderItems.length >= 2).length;
+  const matchCnt = p.filter(q => Array.isArray(q.matchPairs) && q.matchPairs.length >= 2).length;
+  const oxCnt = p.filter(q => !q.orderItems && !q.matchPairs && isOXQuestion(q)).length;
+  const mcCnt = p.filter(q => !q.orderItems && !q.matchPairs && !isOXQuestion(q) && q.opts).length;
+  const saCnt = p.length - orderCnt - matchCnt - oxCnt - mcCnt;
+  const typeParts = [];
+  if (mcCnt) typeParts.push(`객관식 ${mcCnt}`);
+  if (oxCnt) typeParts.push(`OX ${oxCnt}`);
+  if (orderCnt) typeParts.push(`순서 ${orderCnt}`);
+  if (matchCnt) typeParts.push(`짝짓기 ${matchCnt}`);
+  if (saCnt) typeParts.push(`주관식 ${saCnt}`);
+
   const info = $('#set-info');
   const nSide = [3, 4, 5].includes(st.boardSize) ? st.boardSize : 5;
   const total = nSide * nSide;
-  let html = `총 <b>${p.length}문제</b> (객관식 ${mc} · 주관식 ${p.length - mc})`;
+  let html = `총 <b>${p.length}문제</b>${typeParts.length ? ` (${typeParts.join(' · ')})` : ''}`;
   info.classList.toggle('warn', p.length < total);
   if (p.length > total) html += `<br>${nSide}×${nSide} 빙고판에는 ${st.shuffle ? '무작위로 고른' : '앞에서부터'} ${total}문제가 올라가요.`;
   else if (p.length < total) html += `<br>⚠️ ${total}문제보다 적어요. 남는 <b>${total - p.length}칸</b>은 문제 없이 바로 차지하는 🍀 행운 칸이 돼요.`;
   else html += `<br>딱 ${total}칸에 맞아요! 👍`;
+  if (curSet.curriculum || curSet.lessonTip) {
+    html += `<div class="set-curr-box">`;
+    if (curSet.curriculum) html += `<div class="set-curr-std">📘 <b>교육과정 연계</b> · ${esc(curSet.curriculum)}</div>`;
+    if (curSet.lessonTip) html += `<div class="set-curr-tip">💡 <b>수업 팁</b> · ${esc(curSet.lessonTip)}</div>`;
+    html += `</div>`;
+  }
   info.innerHTML = html;
 
-  const curSet = getSet(st.setId);
   const qSumEl = $('#setup-quick-summary');
   if (qSumEl) {
     const modeTxt = isSolo
@@ -324,6 +369,14 @@ export function initSetup() {
   actions.renderSetup = renderSetup;
   actions.setAdvOpen = setAdvOpen;
   actions.closeEmoPicker = closeEmoPicker;
+  actions.setSetupSetFilters = setSetupSetFilters;
+
+  if ($('#btn-lesson-guide')) {
+    $('#btn-lesson-guide').onclick = () => {
+      sfx('click');
+      if (actions.openLessonGuideModal) actions.openLessonGuideModal();
+    };
+  }
 
   $('#btn-adv').onclick = () => { sfx('click'); setAdvOpen($('#adv-panel').classList.contains('hidden')); };
   if ($('#adv-tabs')) {
@@ -425,6 +478,15 @@ export function initSetup() {
   });
 
   $('#set-search').addEventListener('input', e => { setQuery = e.target.value; renderSetPicker(); });
+  if ($('#set-grade-filters')) {
+    $('#set-grade-filters').addEventListener('click', e => {
+      const b = e.target.closest('[data-gfilter]');
+      if (!b) return;
+      sfx('click');
+      setGradeFilter = b.dataset.gfilter;
+      renderSetPicker();
+    });
+  }
   $('#set-filters').addEventListener('click', e => {
     const b = e.target.closest('[data-sfilter]');
     if (!b) return;

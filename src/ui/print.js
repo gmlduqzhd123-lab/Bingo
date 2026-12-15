@@ -6,9 +6,17 @@ export function printQuestionSheet({ title, subtitle = '', questions = [], inclu
   const sheet = document.getElementById('print-sheet');
   if (!sheet || !questions.length) return false;
   const itemsHtml = questions.map((item, idx) => {
-    const optsHtml = item.opts && item.opts.length > 1
-      ? `<div class="pr-opts">${item.opts.map((o, k) => `<div>${'①②③④⑤⑥'[k] || k + 1 + '.'} ${formatRichText(o)}</div>`).join('')}</div>`
-      : '<div class="pr-blank"></div>';
+    let optsHtml = '<div class="pr-blank"></div>';
+    if (item.opts && item.opts.length > 1) {
+      optsHtml = `<div class="pr-opts">${item.opts.map((o, k) => `<div>${'①②③④⑤⑥'[k] || k + 1 + '.'} ${formatRichText(o)}</div>`).join('')}</div>`;
+    } else if (Array.isArray(item.orderItems) && item.orderItems.length >= 2) {
+      const mixed = [...item.orderItems].sort((a, b) => a.localeCompare(b, 'ko'));
+      optsHtml = `<div class="pr-opts"><div>[보기] ${mixed.map(x => formatRichText(x)).join(' / ')}</div></div><div class="pr-blank"></div>`;
+    } else if (Array.isArray(item.matchPairs) && item.matchPairs.length >= 2) {
+      const lefts = item.matchPairs.map((p, k) => `${k + 1}) ${formatRichText(p.l)}`).join(' · ');
+      const rights = [...item.matchPairs].map(p => p.r).sort((a, b) => a.localeCompare(b, 'ko')).map((r, k) => `${'가나다라'[k] || k + 1}) ${formatRichText(r)}`).join(' · ');
+      optsHtml = `<div class="pr-opts"><div>${lefts}</div><div>${rights}</div></div><div class="pr-blank"></div>`;
+    }
     return `<div class="pr-item"><div class="pr-q">${idx + 1}. ${formatRichText(item.q)}</div>${optsHtml}</div>`;
   }).join('');
 

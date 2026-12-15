@@ -1,3 +1,5 @@
+import { CURRICULUM_STARTER_SETS } from './curriculum.js';
+
 export const TEAM_PRESETS = [
   { name: '1팀', emoji: '🦊', color: '#e5484d', dark: '#a8262b', light: '#ffd0d1' },
   { name: '2팀', emoji: '🐳', color: '#2f7de1', dark: '#1b4f99', light: '#d0e4ff' },
@@ -369,16 +371,127 @@ export const SET_ENG_MID = `다음 영단어를 듣고 알맞은 뜻을 고르�
 다음 영단어를 듣고 알맞은 뜻을 고르세요: ‘gratitude’ | 감사 | 성적 | 습관 | 목표 | 듣기: gratitude | 배점: 30`;
 
 export const BUILTIN_SETS = [
-  { id: 'sample', name: '예시 문제 세트 (상식 퀴즈 25문제)', subject: '상식', grade: '전학년', recommendedBoard: 5, text: SAMPLE_TEXT, builtin: true },
-  { id: 'sample4', name: '초등 핵심 복습 미니 세트 (16문제 · 4×4 추천)', subject: '상식', grade: '초등', recommendedBoard: 4, text: SAMPLE4_TEXT, builtin: true },
-  { id: 'science', name: '🔬 과학 · 초등 핵심 과학 (25문제)', subject: '과학', grade: '초등', recommendedBoard: 5, text: SET_SCIENCE, builtin: true },
-  { id: 'digital', name: '💻 정보 · 디지털 시민성과 AI·코딩 (20문제)', subject: '정보', grade: '초등·중등', recommendedBoard: 4, text: SET_DIGITAL, builtin: true },
-  { id: 'ox_safety', name: '⭕ 안전 · 생활 안전 스피드 OX (16문제)', subject: '안전', grade: '전학년', recommendedBoard: 4, text: SET_OX_SAFETY, builtin: true },
-  { id: 'math', name: '🔢 수학 · 구구단과 암산 (25문제)', subject: '수학', grade: '초등', recommendedBoard: 5, text: SET_MATH, builtin: true },
-  { id: 'history', name: '🏯 사회 · 한국사 핵심 (25문제)', subject: '사회', grade: '초등·중등', recommendedBoard: 5, text: SET_HISTORY, builtin: true },
-  { id: 'korean', name: '📖 국어 · 속담과 맞춤법 (25문제)', subject: '국어', grade: '초등·중등', recommendedBoard: 5, text: SET_KOREAN, builtin: true },
-  { id: 'english', name: '🔤 영어 · 초등 필수 영단어 (25문제)', subject: '영어', grade: '초등', recommendedBoard: 5, text: SET_ENGLISH, builtin: true },
-  { id: 'eng_mid', name: '🎧 영어 · 중등 필수 어휘 듣기 (25문제)', subject: '영어', grade: '중등', recommendedBoard: 5, text: SET_ENG_MID, builtin: true }
+  {
+    id: 'sample',
+    name: '예시 문제 세트 (상식 퀴즈 25문제)',
+    subject: '상식',
+    grade: '전학년',
+    gradeBands: ['all'],
+    recommendedBoard: 5,
+    curriculum: '범교과 · 초등 전학년 기초 상식·융합 퀴즈',
+    lessonTip: '학기 초 아이스브레이킹이나 자투리 시간 5×5 정석 빙고에 알맞아요.',
+    text: SAMPLE_TEXT,
+    builtin: true
+  },
+  {
+    id: 'sample4',
+    name: '초등 핵심 복습 미니 세트 (16문제 · 4×4 추천)',
+    subject: '상식',
+    grade: '3~4학년',
+    gradeBands: ['3-4', 'all'],
+    recommendedBoard: 4,
+    curriculum: '범교과 · 초등 중학년 핵심 교과 미니 복습',
+    lessonTip: '⏱️ 10분 빠른 수업(4×4)으로 여러 교과 핵심을 한 번에 점검해요.',
+    text: SAMPLE4_TEXT,
+    builtin: true
+  },
+  ...CURRICULUM_STARTER_SETS,
+  {
+    id: 'science',
+    name: '🔬 과학 · 초등 핵심 과학 (25문제)',
+    subject: '과학',
+    grade: '5~6학년',
+    gradeBands: ['5-6'],
+    recommendedBoard: 5,
+    curriculum: '2022 개정 · [6과01-01]~[6과16-02] 초등 고학년 핵심 과학',
+    lessonTip: '💎 칸마다 다른 점수(10·20·30점)를 켜면 단원 정리 제퍼디 수업이 돼요.',
+    text: SET_SCIENCE,
+    builtin: true
+  },
+  {
+    id: 'digital',
+    name: '💻 정보 · 디지털 시민성과 AI·코딩 (20문제)',
+    subject: '정보',
+    grade: '5~6학년',
+    gradeBands: ['5-6', 'mid'],
+    recommendedBoard: 4,
+    curriculum: '2022 개정 · [6실04-01]~[6실05-03] 디지털 소양·AI·소프트웨어',
+    lessonTip: '실과 소프트웨어·AI 단원 정리나 디지털 시민성 창체 수업에 활용해요.',
+    text: SET_DIGITAL,
+    builtin: true
+  },
+  {
+    id: 'ox_safety',
+    name: '⭕ 안전 · 생활 안전 스피드 OX (16문제)',
+    subject: '안전',
+    grade: '1~2학년·전학년',
+    gradeBands: ['1-2', 'all'],
+    recommendedBoard: 4,
+    curriculum: '범교과 안전교육 7대 영역 · 교통·재난·생활 안전',
+    lessonTip: '실험·현장체험학습 전 5분 안전 점검 스피드 OX 퀴즈로 딱 맞아요.',
+    text: SET_OX_SAFETY,
+    builtin: true
+  },
+  {
+    id: 'math',
+    name: '🔢 수학 · 구구단과 암산 (25문제)',
+    subject: '수학',
+    grade: '3~4학년',
+    gradeBands: ['3-4'],
+    recommendedBoard: 5,
+    curriculum: '2022 개정 · [4수01-04]~[4수02-03] 곱셈·나눗셈·암산·측정',
+    lessonTip: '⏱️ 5분 타임어택으로 연산 유창성을 신나게 훈련해요.',
+    text: SET_MATH,
+    builtin: true
+  },
+  {
+    id: 'history',
+    name: '🏯 사회 · 한국사 핵심 (25문제)',
+    subject: '사회',
+    grade: '5~6학년',
+    gradeBands: ['5-6', 'mid'],
+    recommendedBoard: 5,
+    curriculum: '2022 개정 · [6사03-01]~[6사05-03] 한국사 주요 인물·사건',
+    lessonTip: '1차시는 객관식, 2차시는 “모두 주관식으로 풀기”로 심화 복습해 보세요.',
+    text: SET_HISTORY,
+    builtin: true
+  },
+  {
+    id: 'korean',
+    name: '📖 국어 · 속담과 맞춤법 (25문제)',
+    subject: '국어',
+    grade: '5~6학년',
+    gradeBands: ['5-6', 'mid'],
+    recommendedBoard: 5,
+    curriculum: '2022 개정 · [6국04-02]~[6국04-04] 속담·관용표현·올바른 표기',
+    lessonTip: '국어 어휘력 다지기·맞춤법 형성평가에 바로 활용해요.',
+    text: SET_KOREAN,
+    builtin: true
+  },
+  {
+    id: 'english',
+    name: '🔤 영어 · 초등 필수 영단어 (25문제)',
+    subject: '영어',
+    grade: '3~4학년',
+    gradeBands: ['3-4'],
+    recommendedBoard: 5,
+    curriculum: '2022 개정 · [4영01-01]~[4영02-02] 초등 기초 필수 영단어',
+    lessonTip: '🃏 1분 플래시카드로 예습한 뒤 빙고 게임을 진행하면 효과가 커요.',
+    text: SET_ENGLISH,
+    builtin: true
+  },
+  {
+    id: 'eng_mid',
+    name: '🎧 영어 · 중등 필수 어휘 듣기 (25문제)',
+    subject: '영어',
+    grade: '중등',
+    gradeBands: ['mid'],
+    recommendedBoard: 5,
+    curriculum: '2022 개정 중등 영어 · 핵심 어휘 듣기 평가',
+    lessonTip: '🎧 영어 듣기 수업 프리셋으로 발음 중심 어휘 평가를 진행해요.',
+    text: SET_ENG_MID,
+    builtin: true
+  }
 ];
 
 export const REWARDS = [

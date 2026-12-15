@@ -38,8 +38,8 @@ export function openPublishLibraryModal(name, text, count) {
     <p class="m-desc">다른 선생님들도 검색해서 수업에 쓸 수 있게 공유해요.</p>
     <form id="pub-form" class="tm-grid" style="margin-top:12px">
       <div class="opt-row"><label>제목</label><input id="pub-title" class="ed-field" style="max-width:66%" maxlength="40" value="${esc(name)}"></div>
-      <div class="opt-row"><label>과목</label><select id="pub-subj"><option>상식</option><option>과학</option><option>수학</option><option>사회</option><option>국어</option><option>영어</option><option>정보</option><option>안전</option><option>기타</option></select></div>
-      <div class="opt-row"><label>추천 학년</label><select id="pub-grade"><option>전학년</option><option>초등</option><option>중등</option><option>고등</option></select></div>
+      <div class="opt-row"><label>과목</label><select id="pub-subj"><option>상식</option><option>통합</option><option>과학</option><option>수학</option><option>사회</option><option>국어</option><option>영어</option><option>정보</option><option>안전</option><option>기타</option></select></div>
+      <div class="opt-row"><label>추천 학년</label><select id="pub-grade"><option>전학년</option><option>1~2학년</option><option>3~4학년</option><option>5~6학년</option><option>초등</option><option>중등</option><option>고등</option></select></div>
       <div class="opt-row"><label>작성자 이름</label><input id="pub-author" class="ed-field" style="max-width:66%" maxlength="20" value="선생님" placeholder="예: 엽쌤"></div>
       <div class="opt-row"><label>삭제 비밀번호 (선택)<small>나중에 직접 내릴 때 필요해요</small></label><input id="pub-pin" type="password" class="ed-field" style="max-width:66%" maxlength="12" placeholder="4자리 숫자 등"></div>
       <div class="q-msg" id="pub-msg" style="font-size:14px"></div>

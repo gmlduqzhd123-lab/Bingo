@@ -165,6 +165,9 @@ for (const width of [390, 1280]) {
   const setupCheck = await page.evaluate(() => ({
     active: document.getElementById('screen-setup')?.classList.contains('active'),
     hasSearch: !!document.getElementById('set-search'),
+    hasGradeFilters: document.querySelectorAll('#set-grade-filters [data-gfilter]').length >= 5,
+    hasLessonGuide: !!document.getElementById('btn-lesson-guide'),
+    hasCurriculumBox: !!document.querySelector('#set-info .set-curr-box'),
     hasQuickSummary: !!document.getElementById('setup-quick-summary'),
     setCount: document.querySelectorAll('#set-cards .set-card').length,
     has3x3: !!document.querySelector('[data-bsize="3"]'),
@@ -180,8 +183,8 @@ for (const width of [390, 1280]) {
     advOpen: !document.getElementById('adv-panel')?.classList.contains('hidden'),
     overflow: document.documentElement.scrollWidth - innerWidth,
   }));
-  if (!setupCheck.active || !setupCheck.hasSearch || !setupCheck.hasQuickSummary || setupCheck.setCount < 10 || !setupCheck.has3x3 || !setupCheck.hasCoop || !setupCheck.hasFlashcards || !setupCheck.hasTeam6 || !setupCheck.hasClsSave || !setupCheck.hasBigScreen || !setupCheck.hasListen || !setupCheck.hasJeopardy || !setupCheck.hasPool || setupCheck.advTabs !== 4 || !setupCheck.advOpen) {
-    problems.push(`${width}px: 설정 화면 요소(10종세트·검색·학급프로파일·세부설정 4탭)가 정상 표시되지 않음`);
+  if (!setupCheck.active || !setupCheck.hasSearch || !setupCheck.hasGradeFilters || !setupCheck.hasLessonGuide || !setupCheck.hasCurriculumBox || !setupCheck.hasQuickSummary || setupCheck.setCount < 15 || !setupCheck.has3x3 || !setupCheck.hasCoop || !setupCheck.hasFlashcards || !setupCheck.hasTeam6 || !setupCheck.hasClsSave || !setupCheck.hasBigScreen || !setupCheck.hasListen || !setupCheck.hasJeopardy || !setupCheck.hasPool || setupCheck.advTabs !== 4 || !setupCheck.advOpen) {
+    problems.push(`${width}px: 설정 화면 요소(15종세트·학년군필터·수업가이드·성취기준·세부설정 4탭)가 정상 표시되지 않음`);
   }
   await page.click('[data-advtab="access"]');
   await page.waitForTimeout(80);

@@ -25,7 +25,13 @@ let edMode = 'text';
 let edSnapshot = '';
 let draftTimer = null;
 
-const currentEdSnap = () => $('#ed-name').value + '\0' + $('#ed-text').value;
+const currentEdSnap = () => [
+  $('#ed-name')?.value || '',
+  $('#ed-grade')?.value || '전학년',
+  $('#ed-subject')?.value || '상식',
+  $('#ed-curriculum')?.value || '',
+  $('#ed-text')?.value || ''
+].join('\0');
 const isEdDirty = () => currentEdSnap() !== edSnapshot;
 function refreshDirty() { $('#ed-dirty').classList.toggle('hidden', !isEdDirty()); }
 
@@ -34,7 +40,14 @@ function scheduleDraftSave() {
   draftTimer = setTimeout(() => {
     draftTimer = null;
     if (!isEdDirty()) return;
-    saveEditorDraft({ id: editingId, name: $('#ed-name').value, text: $('#ed-text').value });
+    saveEditorDraft({
+      id: editingId,
+      name: $('#ed-name').value,
+      grade: $('#ed-grade')?.value || '전학년',
+      subject: $('#ed-subject')?.value || '상식',
+      curriculum: $('#ed-curriculum')?.value || '',
+      text: $('#ed-text').value
+    });
   }, 800);
 }
 
@@ -59,6 +72,9 @@ function renderDraftBanner() {
   $('#ed-draft-restore').onclick = () => {
     editingId = draft.id || null;
     $('#ed-name').value = draft.name || '';
+    if ($('#ed-grade') && draft.grade) $('#ed-grade').value = draft.grade;
+    if ($('#ed-subject') && draft.subject) $('#ed-subject').value = draft.subject;
+    if ($('#ed-curriculum')) $('#ed-curriculum').value = draft.curriculum || '';
     $('#ed-text').value = draft.text || '';
     bar.classList.add('hidden');
     updateEdStatus();
@@ -99,6 +115,17 @@ function loadIntoEditor(id) {
   const s = id ? getSet(id) : null;
   editingId = s && !s.builtin ? s.id : null;
   $('#ed-name').value = s ? (s.builtin ? s.name.replace(/\s*\(.*\)$/, '') + ' (복사본)' : s.name) : '';
+  if ($('#ed-grade')) {
+    const g = s?.grade || '전학년';
+    const ok = [...$('#ed-grade').options].some(o => o.value === g);
+    $('#ed-grade').value = ok ? g : (/1.*2/.test(g) ? '1~2학년' : /3.*4/.test(g) ? '3~4학년' : /5.*6/.test(g) ? '5~6학년' : /중등/.test(g) ? '중등' : '전학년');
+  }
+  if ($('#ed-subject')) {
+    const sub = s?.subject || '상식';
+    const ok = [...$('#ed-subject').options].some(o => o.value === sub);
+    $('#ed-subject').value = ok ? sub : '상식';
+  }
+  if ($('#ed-curriculum')) $('#ed-curriculum').value = s?.curriculum || '';
   $('#ed-text').value = s ? s.text : '';
   edSnapshot = currentEdSnap();
   updateEdStatus();
@@ -170,6 +197,9 @@ export function renderSetList() {
 
 function saveEditor() {
   const name = $('#ed-name').value.trim();
+  const grade = $('#ed-grade')?.value || '전학년';
+  const subject = $('#ed-subject')?.value || '상식';
+  const curriculum = ($('#ed-curriculum')?.value || '').trim().slice(0, 80);
   const text = $('#ed-text').value;
   const n = parseQuestions(text).list.length;
   if (!n) { toast('읽을 수 있는 문제가 없어요. 형식을 확인해 주세요.'); return null; }
@@ -177,8 +207,18 @@ function saveEditor() {
   const sets = savedSets();
   let s = editingId && sets.find(x => x.id === editingId);
   const wasEdit = !!s;
-  if (s) { s.name = name; s.text = text; }
-  else { s = { id: 'set_' + Date.now().toString(36), name, text }; sets.push(s); editingId = s.id; }
+  if (s) {
+    s.name = name;
+    s.text = text;
+    s.grade = grade;
+    s.subject = subject;
+    if (curriculum) s.curriculum = curriculum;
+    else delete s.curriculum;
+  } else {
+    s = { id: 'set_' + Date.now().toString(36), name, grade, subject, ...(curriculum ? { curriculum } : {}), text };
+    sets.push(s);
+    editingId = s.id;
+  }
   if (!store('bq_sets', sets)) {
     if (!wasEdit) editingId = null;
     toast('⚠️ 저장 공간이 부족해 저장하지 못했어요. 필요 없는 세트를 지우거나 백업해 주세요.');
@@ -260,7 +300,15 @@ function restoreSetsFromJson(rawJson) {
       : 'set_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
     usedIds.add(id);
     seen.add(key);
-    cur.push({ id, name, text, shareCode: item.shareCode || undefined });
+    cur.push({
+      id,
+      name,
+      text,
+      grade: item.grade || undefined,
+      subject: item.subject || undefined,
+      curriculum: item.curriculum || undefined,
+      shareCode: item.shareCode || undefined
+    });
     added++;
   });
   if (!store('bq_sets', cur)) throw new Error('QUOTA');
@@ -302,8 +350,31 @@ ${typeLine}
 우리 몸에서 피를 온몸으로 보내는 기관은? | 심장${withEx ? ' | 해설: 혈액을 온몸으로 순환시키는 펌프 역할을 해요.' : ''}`;
 }
 
+export function openPrintChooserModal(name, text) {
+  const parsed = parseQuestions(text).list;
+  if (!parsed.length) { toast('인쇄할 문제가 없어요'); return; }
+  const title = (name || '빙고 퀴즈 학습지').trim();
+  const nSide = [3, 4, 5].includes(app.setup.settings.boardSize) ? app.setup.settings.boardSize : 5;
+  openModal(`
+    <p class="m-title">🖨️ 인쇄 방식 선택</p>
+    <p class="m-desc">“${esc(title)}” (${parsed.length}문제)</p>
+    <div class="m-actions" style="flex-direction:column;align-items:stretch">
+      <button type="button" class="pbtn gold" id="pr-student">📝 학생용 학습지 인쇄 (문제만)</button>
+      <button type="button" class="pbtn blue" id="pr-teacher">📋 교사용 학습지 인쇄 (정답·해설 포함)</button>
+      <button type="button" class="pbtn ok" id="pr-bingo">🎲 종이 빙고판 인쇄 (${nSide}×${nSide})</button>
+      <button type="button" class="pbtn white" id="m-close">닫기</button>
+    </div>`, 'narrow', 'info');
+  $('#pr-student').onclick = () => { closeModal(); printQuestionSheet({ title, subtitle: `총 ${parsed.length}문제 · 학생용`, questions: parsed, includeAnswers: false }); };
+  $('#pr-teacher').onclick = () => { closeModal(); printQuestionSheet({ title, subtitle: `총 ${parsed.length}문제 · 교사용 정답지`, questions: parsed, includeAnswers: true }); };
+  $('#pr-bingo').onclick = () => { closeModal(); printBingoBoard({ title, size: nSide, questions: parsed }); };
+  $('#m-close').onclick = closeModal;
+}
+
 export function initEditor() {
   actions.openEditor = openEditor;
+  actions.openEditorForSet = (id, from = 'setup') => { openEditor(from); loadIntoEditor(id); };
+  actions.openPrintChooserModal = openPrintChooserModal;
+  actions.openShareModalForSet = opts => openShareModal({ ...opts, onRenderList: renderSetList });
   actions.renderSetList = renderSetList;
   actions.closeQrZoom = closeQrZoom;
   actions.renderStorageGauge = renderStorageGauge;
@@ -342,6 +413,11 @@ export function initEditor() {
   });
 
   $('#ed-name').addEventListener('input', () => { refreshDirty(); scheduleDraftSave(); });
+  ['#ed-grade', '#ed-subject', '#ed-curriculum'].forEach(sel => {
+    const el = $(sel);
+    if (el) el.addEventListener('input', () => { refreshDirty(); scheduleDraftSave(); });
+    if (el) el.addEventListener('change', () => { refreshDirty(); scheduleDraftSave(); });
+  });
   $('#ed-text').addEventListener('input', updateEdStatus);
   if ($('.ed-quick-bar')) {
     $('.ed-quick-bar').addEventListener('click', e => {
@@ -429,7 +505,14 @@ export function initEditor() {
       const base = s.name.replace(/\s*\(복사본(?:\s*\d+)?\)$/, '');
       const copyName = (base + ' (복사본)').slice(0, 30);
       const sets = savedSets();
-      sets.push({ id: 'set_' + Date.now().toString(36), name: copyName, text: s.text });
+      sets.push({
+        id: 'set_' + Date.now().toString(36),
+        name: copyName,
+        grade: s.grade || undefined,
+        subject: s.subject || undefined,
+        curriculum: s.curriculum || undefined,
+        text: s.text
+      });
       if (!store('bq_sets', sets)) { toast('⚠️ 저장 공간이 부족해 복제하지 못했어요'); return; }
       renderSetList();
       sfx('coin');
@@ -486,25 +569,7 @@ export function initEditor() {
   }
   $('#ed-import').onclick = () => $('#ed-file').click();
 
-  $('#ed-print').onclick = () => {
-    const parsed = parseQuestions($('#ed-text').value).list;
-    if (!parsed.length) { toast('인쇄할 문제가 없어요'); return; }
-    const name = $('#ed-name').value.trim() || '빙고 퀴즈 학습지';
-    const nSide = [3, 4, 5].includes(app.setup.settings.boardSize) ? app.setup.settings.boardSize : 5;
-    openModal(`
-      <p class="m-title">🖨️ 인쇄 방식 선택</p>
-      <p class="m-desc">“${esc(name)}” (${parsed.length}문제)</p>
-      <div class="m-actions" style="flex-direction:column;align-items:stretch">
-        <button type="button" class="pbtn gold" id="pr-student">📝 학생용 학습지 인쇄 (문제만)</button>
-        <button type="button" class="pbtn blue" id="pr-teacher">📋 교사용 학습지 인쇄 (정답·해설 포함)</button>
-        <button type="button" class="pbtn ok" id="pr-bingo">🎲 종이 빙고판 인쇄 (${nSide}×${nSide})</button>
-        <button type="button" class="pbtn white" id="m-close">닫기</button>
-      </div>`, 'narrow', 'info');
-    $('#pr-student').onclick = () => { closeModal(); printQuestionSheet({ title: name, subtitle: `총 ${parsed.length}문제 · 학생용`, questions: parsed, includeAnswers: false }); };
-    $('#pr-teacher').onclick = () => { closeModal(); printQuestionSheet({ title: name, subtitle: `총 ${parsed.length}문제 · 교사용 정답지`, questions: parsed, includeAnswers: true }); };
-    $('#pr-bingo').onclick = () => { closeModal(); printBingoBoard({ title: name, size: nSide, questions: parsed }); };
-    $('#m-close').onclick = closeModal;
-  };
+  $('#ed-print').onclick = () => openPrintChooserModal($('#ed-name').value.trim() || '빙고 퀴즈 학습지', $('#ed-text').value);
 
   $('#sets-backup').onclick = async () => {
     const sets = savedSets();

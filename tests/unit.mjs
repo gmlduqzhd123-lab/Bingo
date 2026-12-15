@@ -13,7 +13,7 @@ const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 const coreMatch = sw.match(/const CORE = \[([\s\S]*?)\];/);
 assert(coreMatch, 'CORE array missing in sw.js');
 const coreEntries = [...coreMatch[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
-assert.equal(coreEntries.length, 38, `Expected 38 CORE entries, got ${coreEntries.length}`);
+assert.equal(coreEntries.length, 39, `Expected 39 CORE entries, got ${coreEntries.length}`);
 for (const e of coreEntries) {
   if (e === './') continue;
   const p = path.join(root, e.replace(/^\.\//, ''));
@@ -33,7 +33,7 @@ globalThis.localStorage = {
 
 // 3. Data sets & defaults
 const { DEFAULT_SETTINGS, BUILTIN_SETS } = await import('../src/data/sets.js');
-assert.equal(BUILTIN_SETS.length, 10, 'Expected 10 builtin sets');
+assert.equal(BUILTIN_SETS.length, 15, 'Expected 15 builtin sets');
 ['stealOnWrong', 'comboBonus', 'listeningMode', 'jeopardyPts', 'poolNoRepeat', 'bigScreen', 'liveBuzzer'].forEach(k => {
   assert(k in DEFAULT_SETTINGS, `Missing DEFAULT_SETTINGS.${k}`);
 });
@@ -227,4 +227,28 @@ assert(savedRep && storage.loadLiveReports().length === 1);
 const repCsv = storage.buildLiveReportCsv(savedRep);
 assert(repCsv.includes('민수') && repCsv.includes('어려운 문제?'));
 
-console.log('단위 테스트 통과: CORE 38종·세트 10종·짝짓기/빈칸생성/품질진단·임시저장/리포트CSV·보스전·실시간 시뮬레이션 정상');
+// 12. 2022 Elementary Curriculum starter sets, grade filter & lesson guide integrity
+const {
+  GRADE_FILTERS,
+  matchesGradeFilter,
+  LESSON_STAGE_PRESETS,
+  GRADE_STAGE_PRESETS,
+  LESSON_CHECKLIST_ITEMS,
+  CURRICULUM_SUBJECT_GUIDE
+} = await import('../src/data/curriculum.js');
+const setIds = new Set(BUILTIN_SETS.map(s => s.id));
+assert(BUILTIN_SETS.every(s => typeof s.curriculum === 'string' && s.curriculum.length > 0), 'Every builtin set must have curriculum memo');
+assert(GRADE_FILTERS.length >= 6);
+assert(BUILTIN_SETS.filter(s => matchesGradeFilter(s, '1-2')).length >= 2);
+assert(BUILTIN_SETS.filter(s => matchesGradeFilter(s, '3-4')).length >= 4);
+assert(BUILTIN_SETS.filter(s => matchesGradeFilter(s, '5-6')).length >= 5);
+assert(matchesGradeFilter({ grade: '초등학교 4학년' }, '3-4'));
+assert(!matchesGradeFilter({ grade: '초등학교 6학년' }, '1-2'));
+assert(LESSON_STAGE_PRESETS.length === 4 && GRADE_STAGE_PRESETS.length === 3);
+assert(GRADE_STAGE_PRESETS.every(g => setIds.has(g.recommendedSetId)));
+assert(CURRICULUM_SUBJECT_GUIDE.every(r => setIds.has(r.setId)));
+assert(LESSON_CHECKLIST_ITEMS.length === 5);
+storage.saveLessonChecklist({ chk_set: true, chk_share: true });
+assert.equal(storage.loadLessonChecklist().chk_share, true);
+
+console.log('단위 테스트 통과: CORE 39종·세트 15종(교육과정 5종 포함)·학년필터/수업가이드·짝짓기/빈칸생성/품질진단·리포트CSV·보스전·실시간 시뮬레이션 정상');

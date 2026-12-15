@@ -1102,3 +1102,81 @@ body[data-theme="space"] .q-match-btn.paired,
 body[data-theme="chalkboard"] .q-match-btn.paired{background:rgba(34,197,94,.25);color:#dcfce7;border-color:#4ade80}
 body[data-theme="space"] .ed-diag,
 body[data-theme="chalkboard"] .ed-diag{background:rgba(14,165,233,.18);color:#e0f2fe}
+
+/* ---------- 2022 교육과정 필터 · 성취기준 · 수업 가이드 ---------- */
+.page-head-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+@media (max-width:560px){
+  .page-head-actions .pbtn{font-size:13px;padding:6px 10px}
+}
+.set-grade-chips{display:flex;gap:6px;flex-wrap:wrap}
+.set-grade-btn{border:2px solid #2563eb;background:#eff6ff;color:#1e3a8a;border-radius:999px;padding:4px 10px;font-size:12.5px;font-weight:800}
+.set-grade-btn small{opacity:.8;font-weight:700}
+.set-grade-btn.on{background:#2563eb;color:#fff;box-shadow:0 2px 0 var(--ink)}
+@media (max-width:640px){
+  .set-grade-chips{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:3px}
+  .set-grade-chips::-webkit-scrollbar{display:none}
+  .set-grade-btn{flex:none;white-space:nowrap}
+}
+.set-card-std{font-size:11.5px;font-weight:700;color:#1e40af;background:rgba(37,99,235,.09);border-radius:6px;padding:2px 6px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+.set-card.on .set-card-std{background:rgba(37,99,235,.15);color:#1e3a8a}
+.set-curr-box{margin-top:8px;padding-top:8px;border-top:1.5px dashed rgba(180,83,9,.35);display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:1.45}
+.set-curr-std{color:#1e3a8a;font-weight:700}
+.set-curr-tip{color:#78350f;font-weight:700}
+
+.ed-meta-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.ed-meta-sel{font-size:13.5px;padding:7px 9px;border:2.5px solid var(--ink);border-radius:9px;font-weight:800;background:var(--input-bg);color:var(--input-tx);flex:0 0 auto}
+.ed-meta-inp{flex:1 1 200px;min-width:0;font-size:13.5px;padding:7px 10px;border:2.5px solid var(--ink);border-radius:9px;font-weight:700;background:var(--input-bg);color:var(--input-tx)}
+
+.lg-sec-title{margin:4px 0 8px;font-size:15px;font-weight:900;text-align:left}
+.lg-card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.lg-grade-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:640px){
+  .lg-card-grid,.lg-grade-grid{grid-template-columns:1fr}
+}
+.lg-card,.lg-grade-card{display:flex;flex-direction:column;gap:5px;padding:12px;border-radius:12px;background:var(--card-bg);border:2.5px solid var(--border-soft);text-align:left;min-width:0}
+.lg-card-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.lg-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;background:#dbeafe;color:#1d4ed8;border:1.5px solid #93c5fd;font-size:12px;font-weight:900}
+.lg-card-title{font-size:15px;font-weight:900;line-height:1.3;word-break:keep-all}
+.lg-card-desc{font-size:12.5px;font-weight:800;color:var(--muted);line-height:1.4}
+.lg-card-tip{font-size:12px;font-weight:600;color:var(--tx);opacity:.85;line-height:1.4}
+.lg-apply-btn{margin-top:auto;align-self:flex-start}
+
+.lg-curset-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:11px;background:#eff6ff;border:2px solid #93c5fd;color:#1e3a8a;text-align:left;margin-bottom:10px}
+.lg-curset-lbl{font-size:11.5px;font-weight:800;opacity:.85}
+.lg-curset-std{font-size:12px;font-weight:700;margin-top:3px;opacity:.9}
+.lg-chk-stat{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;white-space:nowrap}
+.lg-chk-list{display:flex;flex-direction:column;gap:8px}
+.lg-chk-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:11px;background:var(--card-bg);border:2px solid var(--border-soft);text-align:left}
+.lg-chk-row.done{background:#dcfce7;border-color:#22c55e;color:#14532d}
+.lg-chk-label{display:flex;align-items:flex-start;gap:8px;flex:1 1 220px;min-width:0;cursor:pointer}
+.lg-chk-label input{width:20px;height:20px;margin-top:2px;accent-color:#16a34a;flex:none}
+.lg-chk-num{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:999px;background:var(--gold);color:#1f160c;border:2px solid var(--ink);font-size:12px;font-weight:900;flex:none;margin-top:1px}
+.lg-chk-label b{display:block;font-size:14px;line-height:1.3}
+.lg-chk-label small{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:2px;line-height:1.4}
+.lg-chk-row.done .lg-chk-label b{text-decoration:line-through}
+.lg-chk-act{flex:none}
+
+.lg-curr-list{display:flex;flex-direction:column;gap:8px}
+.lg-curr-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:11px;background:var(--card-bg);border:2px solid var(--border-soft);text-align:left}
+.lg-curr-main{flex:1 1 240px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.lg-curr-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:15px}
+.lg-curr-grade{font-size:11.5px;font-weight:800;padding:1px 7px;border-radius:999px;background:#fef3c7;color:#92400e;border:1.5px solid #f59e0b}
+.lg-curr-focus{font-size:13px;font-weight:700;color:var(--tx)}
+.lg-curr-best{font-size:12px;font-weight:700;color:#2563eb}
+
+body[data-theme="space"] .set-grade-btn,
+body[data-theme="chalkboard"] .set-grade-btn{background:rgba(59,130,246,.2);border-color:#60a5fa;color:#dbeafe}
+body[data-theme="space"] .set-grade-btn.on,
+body[data-theme="chalkboard"] .set-grade-btn.on{background:#3b82f6;color:#fff}
+body[data-theme="space"] .set-card-std,
+body[data-theme="chalkboard"] .set-card-std{background:rgba(96,165,250,.18);color:#bfdbfe}
+body[data-theme="space"] .set-card.on .set-card-std,
+body[data-theme="chalkboard"] .set-card.on .set-card-std{background:rgba(37,99,235,.15);color:#1e3a8a}
+body[data-theme="space"] .lg-badge,
+body[data-theme="chalkboard"] .lg-badge{background:rgba(59,130,246,.24);border-color:#60a5fa;color:#dbeafe}
+body[data-theme="space"] .lg-curset-banner,
+body[data-theme="chalkboard"] .lg-curset-banner{background:rgba(59,130,246,.18);border-color:#60a5fa;color:#e0f2fe}
+body[data-theme="space"] .lg-chk-row.done,
+body[data-theme="chalkboard"] .lg-chk-row.done{background:rgba(34,197,94,.22);border-color:#4ade80;color:#dcfce7}
+body[data-theme="space"] .lg-curr-best,
+body[data-theme="chalkboard"] .lg-curr-best{color:#93c5fd}

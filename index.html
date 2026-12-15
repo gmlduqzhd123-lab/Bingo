@@ -63,7 +63,10 @@
   <div class="page-head">
     <button class="pbtn white" data-go="title">◀ 처음으로</button>
     <h2 class="page-title outline">⚙️ 게임 설정</h2>
-    <button class="pbtn white" id="btn-howto2">❓ 게임 방법</button>
+    <div class="page-head-actions">
+      <button type="button" class="pbtn blue" id="btn-lesson-guide">👩‍🏫 수업 가이드</button>
+      <button type="button" class="pbtn white" id="btn-howto2">❓ 게임 방법</button>
+    </div>
   </div>
   <div class="panel setup-essential">
     <div class="ess-block">
@@ -101,9 +104,10 @@
       <h3><span><span class="step-badge">2</span> 📚 문제 세트 고르기</span><span class="setup-set-tools" style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="pbtn sm white" id="btn-library2">🏛️ 공개 창고</button><button type="button" class="pbtn sm blue" id="btn-code-join2">🔑 코드로 열기</button></span></h3>
       <div class="set-picker-bar">
         <div class="set-search-row">
-          <input type="search" class="set-search" id="set-search" placeholder="🔍 과목·세트 이름 검색" aria-label="문제 세트 검색">
+          <input type="search" class="set-search" id="set-search" placeholder="🔍 과목·학년·성취기준·세트 이름 검색" aria-label="문제 세트 검색">
         </div>
-        <div class="set-filter-chips" id="set-filters" role="group" aria-label="문제 세트 필터"></div>
+        <div class="set-grade-chips" id="set-grade-filters" role="group" aria-label="학년군 필터"></div>
+        <div class="set-filter-chips" id="set-filters" role="group" aria-label="교과 필터"></div>
       </div>
       <div class="set-cards" id="set-cards"></div>
       <select id="set-select" class="sr-only-select" aria-label="선택된 문제 세트"></select>
@@ -209,6 +213,29 @@
         <button type="button" data-edmode="cards">🧩 카드별 편집</button>
       </div>
       <input class="ed-field" id="ed-name" maxlength="30" placeholder="문제 세트 이름 (예: 5학년 과학 - 식물의 구조)">
+      <div class="ed-meta-row">
+        <select id="ed-grade" class="ed-meta-sel" aria-label="추천 학년군">
+          <option value="전학년">🌈 전학년</option>
+          <option value="1~2학년">🐣 1~2학년</option>
+          <option value="3~4학년">🌱 3~4학년</option>
+          <option value="5~6학년">🚀 5~6학년</option>
+          <option value="중등">📘 중등</option>
+          <option value="고등">📙 고등</option>
+        </select>
+        <select id="ed-subject" class="ed-meta-sel" aria-label="교과 분류">
+          <option value="상식">상식</option>
+          <option value="통합">통합</option>
+          <option value="국어">국어</option>
+          <option value="수학">수학</option>
+          <option value="사회">사회</option>
+          <option value="과학">과학</option>
+          <option value="영어">영어</option>
+          <option value="정보">정보</option>
+          <option value="안전">안전</option>
+          <option value="기타">기타</option>
+        </select>
+        <input class="ed-meta-inp" id="ed-curriculum" maxlength="80" placeholder="📘 성취기준·수업 메모 (예: [4과02-01] 동물의 한살이)">
+      </div>
       <div id="ed-draft-bar" class="ed-draft-bar hidden" role="status"></div>
       <div id="ed-text-wrap">
         <div class="ed-quick-bar" aria-label="서식 빠르게 넣기">
@@ -289,7 +316,7 @@
         <p class="hint" style="margin:0 0 10px">아래 항목을 고르면 프롬프트가 만들어져요. 복사해서 AI 챗봇에 붙여 넣고, 나온 결과를 왼쪽 칸에 그대로 붙여 넣으면 됩니다.</p>
         <div class="prompt-opts">
           <label>학년<select id="p-grade">
-            <option>초등학교 3학년</option><option>초등학교 4학년</option><option selected>초등학교 5학년</option><option>초등학교 6학년</option>
+            <option>초등학교 1학년</option><option>초등학교 2학년</option><option>초등학교 3학년</option><option>초등학교 4학년</option><option selected>초등학교 5학년</option><option>초등학교 6학년</option>
             <option>중학교 1학년</option><option>중학교 2학년</option><option>중학교 3학년</option><option>고등학교</option></select></label>
           <label>문제 유형<select id="p-type"><option value="mix">객관식 + 주관식 섞기</option><option value="mc">객관식만</option><option value="sa">주관식(단답형)만</option></select></label>
           <label class="full">과목과 주제<input id="p-topic" value="과학 - 식물의 구조와 기능"></label>

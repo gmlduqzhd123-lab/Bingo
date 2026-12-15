@@ -511,17 +511,37 @@ export function loadEditorDraft() {
   return {
     id: d.id || null,
     name: String(d.name || ''),
+    grade: String(d.grade || '전학년'),
+    subject: String(d.subject || '상식'),
+    curriculum: String(d.curriculum || ''),
     text: String(d.text || ''),
     savedAt: Number(d.savedAt) || 0
   };
 }
 
-export function saveEditorDraft({ id = null, name = '', text = '' } = {}) {
+export function saveEditorDraft({ id = null, name = '', grade = '전학년', subject = '상식', curriculum = '', text = '' } = {}) {
   if (!String(name || '').trim() && !String(text || '').trim()) return clearEditorDraft();
-  return store('bq_ed_draft', { id, name: String(name || ''), text: String(text || ''), savedAt: Date.now() });
+  return store('bq_ed_draft', {
+    id,
+    name: String(name || ''),
+    grade: String(grade || '전학년'),
+    subject: String(subject || '상식'),
+    curriculum: String(curriculum || ''),
+    text: String(text || ''),
+    savedAt: Date.now()
+  });
 }
 
 export function clearEditorDraft() {
   try { localStorage.removeItem('bq_ed_draft'); } catch {}
   return true;
+}
+
+export function loadLessonChecklist() {
+  const v = load('bq_lesson_chk', {});
+  return v && typeof v === 'object' ? v : {};
+}
+
+export function saveLessonChecklist(map) {
+  return store('bq_lesson_chk', map && typeof map === 'object' ? map : {});
 }

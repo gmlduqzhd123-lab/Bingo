@@ -1,9 +1,18 @@
-import { REWARDS, COMMUNITY_STARTER_SETS } from '../data/sets.js';
+import { TEAM_PRESETS, REWARDS, COMMUNITY_STARTER_SETS } from '../data/sets.js';
+import {
+  LESSON_STAGE_PRESETS,
+  GRADE_STAGE_PRESETS,
+  LESSON_CHECKLIST_ITEMS,
+  CURRICULUM_SUBJECT_GUIDE
+} from '../data/curriculum.js';
 import { parseQuestions, serializeQuestions, formatRichText, getSpeechSpec } from '../core/questions.js';
 import { shuffle } from '../core/engine.js';
 import {
   savedSets,
+  getSet,
   store,
+  loadLessonChecklist,
+  saveLessonChecklist,
   loadMyCloudCodes,
   loadHallOfFame,
   clearHallOfFame,
@@ -174,7 +183,7 @@ export async function openPublicLibraryModal() {
     <div class="m-actions"><button type="button" class="pbtn gold" id="m-close">닫기</button></div>`, 'wide', 'info');
   $('#m-close').onclick = closeModal;
 
-  const subjects = ['all', '상식', '과학', '수학', '사회', '국어', '영어', '정보', '안전', '기타'];
+  const subjects = ['all', '통합', '국어', '수학', '사회', '과학', '영어', '정보', '안전', '상식', '기타'];
   const drawLib = () => {
     const fEl = $('#lib-filters');
     const gEl = $('#lib-grid');
@@ -700,8 +709,11 @@ export function howtoHTML(tab = 'student', isSolo = false) {
     <h4>🃏 정답 후 뽑는 보상·벌칙 카드</h4>
     <div class="rw-grid">${rw}</div>`;
   const teacherBody = `
+    <div style="display:flex;justify-content:center;margin-bottom:10px">
+      <button type="button" class="pbtn sm blue" id="howto-open-guide">👩‍🏫 초등 교육과정 수업 가이드 · 원클릭 프리셋 열기</button>
+    </div>
     <h4>1. 수업 준비 5초 완성 · 학급 프로파일 · 실시간 방</h4>
-    <ul><li>기본 세트 10종과 <b>학급 프로파일 저장</b>, <b>🏫 1~6모둠</b> 프리셋으로 수업 준비를 빠르게 끝낼 수 있어요.</li>
+    <ul><li>2022 개정 교육과정 맞춤 세트 포함 <b>기본 세트 15종</b>과 <b>학년군·교과 필터</b>, <b>학급 프로파일 저장</b>으로 수업 준비를 빠르게 끝낼 수 있어요.</li>
     <li>정답이 <code>O/X</code>인 문제는 대형 ⭕/❌ 화면이 열리고, <b>🎧 듣기 평가 모드</b>로 영단어 듣기 퀴즈도 진행해요.</li>
     <li><b>📡 실시간 방</b>에서 학생들이 랜덤 별명·아바타로 3초 입장하고 <b>🔔 선착순 버저</b>, 칸 투표, 보상 카드 투표, 응원 리액션에 참여해요.</li></ul>
     <h4>2. 점수 차등 · 오답 스틸 · 전자칠판 대형 모드</h4>
@@ -733,6 +745,208 @@ export function openHowto(forceTab = '') {
       sfx('click');
       draw();
     });
+    const lgBtn = box.querySelector('#howto-open-guide');
+    if (lgBtn) lgBtn.onclick = () => { sfx('click'); openLessonGuideModal('presets'); };
+    $('#m-close').onclick = closeModal;
+  };
+  draw();
+}
+
+export function openLessonGuideModal(initialTab = 'presets') {
+  if ($('#screen-game').classList.contains('active') && isPCBusyTurn()) { toast('🤖 PC 차례가 끝난 뒤 열어 주세요'); return; }
+  let curTab = initialTab || 'presets';
+
+  const applyGroupNames = () => {
+    for (let k = 0; k < TEAM_PRESETS.length; k++) {
+      if (app.setup.teams[k]) {
+        app.setup.teams[k].name = `${k + 1}모둠`;
+        app.setup.teams[k].emoji = TEAM_PRESETS[k].emoji;
+      }
+    }
+  };
+
+  const draw = () => {
+    const curSet = getSet(app.setup.settings.setId);
+    const qs = parseQuestions(curSet.text).list;
+    const chk = loadLessonChecklist();
+    const doneCnt = LESSON_CHECKLIST_ITEMS.filter(it => !!chk[it.id]).length;
+
+    let bodyHtml = '';
+    if (curTab === 'presets') {
+      bodyHtml = `
+        <h4 class="lg-sec-title">⏱️ 1차시(40분) 수업 단계 원클릭 프리셋</h4>
+        <div class="lg-card-grid">
+          ${LESSON_STAGE_PRESETS.map(p => `
+            <div class="lg-card">
+              <div class="lg-card-head">
+                <span class="lg-badge">${p.icon} ${esc(p.badge)}</span>
+              </div>
+              <div class="lg-card-title">${esc(p.title)}</div>
+              <div class="lg-card-desc">${esc(p.desc)}</div>
+              <div class="lg-card-tip">${esc(p.tip)}</div>
+              <button type="button" class="pbtn sm gold lg-apply-btn" data-lgstage="${p.id}">⚡ 이 설정 바로 적용</button>
+            </div>`).join('')}
+        </div>
+        <h4 class="lg-sec-title" style="margin-top:14px">🎒 학년군별 원클릭 맞춤 세팅</h4>
+        <div class="lg-grade-grid">
+          ${GRADE_STAGE_PRESETS.map(g => `
+            <div class="lg-grade-card">
+              <div class="lg-card-title">${g.icon} ${esc(g.label)}</div>
+              <div class="lg-card-desc">${esc(g.desc)}</div>
+              <button type="button" class="pbtn sm ok lg-apply-btn" data-lggrade="${g.id}">🎯 설정 · 추천 세트 적용</button>
+            </div>`).join('')}
+        </div>`;
+    } else if (curTab === 'checklist') {
+      bodyHtml = `
+        <div class="lg-curset-banner">
+          <div>
+            <div class="lg-curset-lbl">📚 현재 선택된 문제 세트</div>
+            <b>${esc(curSet.name)}</b> <small>(${qs.length}문제${curSet.grade ? ` · ${esc(curSet.grade)}` : ''})</small>
+            ${curSet.curriculum ? `<div class="lg-curset-std">📘 ${esc(curSet.curriculum)}</div>` : ''}
+          </div>
+          <div class="lg-chk-stat">
+            <span>완료 <b>${doneCnt}</b> / ${LESSON_CHECKLIST_ITEMS.length}</span>
+            <button type="button" class="pbtn sm white" id="lg-chk-reset">초기화</button>
+          </div>
+        </div>
+        <div class="lg-chk-list">
+          ${LESSON_CHECKLIST_ITEMS.map(it => {
+            const on = !!chk[it.id];
+            return `
+              <div class="lg-chk-row ${on ? 'done' : ''}">
+                <label class="lg-chk-label">
+                  <input type="checkbox" data-lgchk="${it.id}" ${on ? 'checked' : ''}>
+                  <span class="lg-chk-num">${it.step}</span>
+                  <span><b>${esc(it.title)}</b><small>${esc(it.desc)}</small></span>
+                </label>
+                <button type="button" class="pbtn sm blue lg-chk-act" data-lgact="${it.actionId}">${it.actionLabel}</button>
+              </div>`;
+          }).join('')}
+        </div>`;
+    } else {
+      bodyHtml = `
+        <p class="hint" style="margin:0 0 8px;text-align:center">교과별 추천 기능을 확인하고 <b>세트 선택</b>을 누르면 해당 교과 스타터 세트가 바로 적용돼요.</p>
+        <div class="lg-curr-list">
+          ${CURRICULUM_SUBJECT_GUIDE.map(row => `
+            <div class="lg-curr-row">
+              <div class="lg-curr-main">
+                <div class="lg-curr-head"><b>${row.icon} ${esc(row.subject)}</b> <span class="lg-curr-grade">${esc(row.grade)}</span></div>
+                <div class="lg-curr-focus">${esc(row.focus)}</div>
+                <div class="lg-curr-best">✨ 추천 기능: ${esc(row.best)}</div>
+              </div>
+              <button type="button" class="pbtn sm gold" data-lgset="${esc(row.setId)}" data-lgsubj="${esc(row.subject)}">세트 선택</button>
+            </div>`).join('')}
+        </div>`;
+    }
+
+    const box = openModal(`
+      <p class="m-title">👩‍🏫 초등 교육과정 수업 가이드</p>
+      <p class="m-desc">수업 단계·학년군 원클릭 프리셋과 가정 복습 배포 체크리스트를 한곳에서 바로 실행해요.</p>
+      <div class="ed-tabs" style="justify-content:center;margin:10px 0 12px" role="tablist">
+        <button type="button" class="${curTab === 'presets' ? 'on' : ''}" data-lgtab="presets" role="tab" aria-selected="${curTab === 'presets'}">⚡ 수업·학년 프리셋</button>
+        <button type="button" class="${curTab === 'checklist' ? 'on' : ''}" data-lgtab="checklist" role="tab" aria-selected="${curTab === 'checklist'}">🏠 배포 체크리스트 (${doneCnt}/${LESSON_CHECKLIST_ITEMS.length})</button>
+        <button type="button" class="${curTab === 'curriculum' ? 'on' : ''}" data-lgtab="curriculum" role="tab" aria-selected="${curTab === 'curriculum'}">📚 2022 교과 연계표</button>
+      </div>
+      <div id="lg-body">${bodyHtml}</div>
+      <div class="m-actions"><button type="button" class="pbtn white" id="m-close">닫기</button></div>`, 'wide', 'info');
+
+    box.querySelectorAll('[data-lgtab]').forEach(b => b.onclick = () => {
+      curTab = b.dataset.lgtab;
+      sfx('click');
+      draw();
+    });
+
+    box.querySelectorAll('[data-lgstage]').forEach(b => b.onclick = () => {
+      const p = LESSON_STAGE_PRESETS.find(x => x.id === b.dataset.lgstage);
+      if (!p) return;
+      const nextVals = { ...p.vals };
+      nextVals.disabledRewards = Array.isArray(nextVals.disabledRewards) ? [...nextVals.disabledRewards] : [];
+      Object.assign(app.setup.settings, nextVals);
+      if (p.applyGroupNames) applyGroupNames();
+      saveSetup();
+      closeModal();
+      if (actions.renderSetup) actions.renderSetup();
+      show('setup');
+      sfx('coin');
+      toast(`${p.icon} ${p.badge} “${p.title}” 설정을 적용했어요!`);
+    });
+
+    box.querySelectorAll('[data-lggrade]').forEach(b => b.onclick = () => {
+      const g = GRADE_STAGE_PRESETS.find(x => x.id === b.dataset.lggrade);
+      if (!g) return;
+      const nextVals = { ...g.vals };
+      nextVals.disabledRewards = Array.isArray(nextVals.disabledRewards) ? [...nextVals.disabledRewards] : [];
+      Object.assign(app.setup.settings, nextVals);
+      if (g.applyGroupNames) applyGroupNames();
+      if (g.recommendedSetId) app.setup.settings.setId = g.recommendedSetId;
+      saveSetup();
+      closeModal();
+      if (actions.setSetupSetFilters) actions.setSetupSetFilters({ grade: g.gradeFilter || 'all', subject: 'all', query: '' });
+      if (actions.renderSetup) actions.renderSetup();
+      show('setup');
+      sfx('coin');
+      toast(`${g.icon} ${g.label} 세팅과 추천 세트를 적용했어요!`);
+    });
+
+    box.querySelectorAll('[data-lgchk]').forEach(el => el.addEventListener('change', () => {
+      const next = { ...loadLessonChecklist(), [el.dataset.lgchk]: el.checked };
+      saveLessonChecklist(next);
+      sfx('click');
+      draw();
+    }));
+
+    const resetBtn = box.querySelector('#lg-chk-reset');
+    if (resetBtn) {
+      resetBtn.onclick = () => {
+        saveLessonChecklist({});
+        sfx('click');
+        toast('체크리스트를 초기화했어요');
+        draw();
+      };
+    }
+
+    box.querySelectorAll('[data-lgact]').forEach(b => b.onclick = () => {
+      const act = b.dataset.lgact;
+      sfx('click');
+      if (act === 'editor') {
+        closeModal();
+        if (actions.openEditorForSet) actions.openEditorForSet(curSet.id, 'setup');
+        else if (actions.openEditor) actions.openEditor('setup');
+      } else if (act === 'flashcards') {
+        if (!qs.length) { toast('예습할 문제가 없어요'); return; }
+        openFlashcardModal({ title: curSet.name, questions: qs });
+      } else if (act === 'print') {
+        if (actions.openPrintChooserModal) actions.openPrintChooserModal(curSet.name, curSet.text);
+      } else if (act === 'share') {
+        if (!qs.length) { toast('공유할 문제가 없어요'); return; }
+        if (actions.openShareModalForSet) {
+          actions.openShareModalForSet({
+            name: curSet.name,
+            rawText: curSet.text,
+            count: qs.length,
+            editingId: curSet.builtin ? null : curSet.id
+          });
+        }
+      } else if (act === 'analytics') {
+        openAnalyticsLookupModal();
+      }
+    });
+
+    box.querySelectorAll('[data-lgset]').forEach(b => b.onclick = () => {
+      const setId = b.dataset.lgset;
+      const subj = b.dataset.lgsubj || 'all';
+      const picked = getSet(setId);
+      app.setup.settings.setId = picked.id;
+      if ([3, 4, 5].includes(picked.recommendedBoard)) app.setup.settings.boardSize = picked.recommendedBoard;
+      saveSetup();
+      closeModal();
+      if (actions.setSetupSetFilters) actions.setSetupSetFilters({ grade: 'all', subject: subj, query: '' });
+      if (actions.renderSetup) actions.renderSetup();
+      show('setup');
+      sfx('coin');
+      toast(`📚 “${picked.name}” 세트를 선택했어요!`);
+    });
+
     $('#m-close').onclick = closeModal;
   };
   draw();
@@ -750,4 +964,5 @@ export function initModals() {
   actions.openLearningReportModal = openLearningReportModal;
   actions.openShortcutsModal = openShortcutsModal;
   actions.openHowto = openHowto;
+  actions.openLessonGuideModal = openLessonGuideModal;
 }
