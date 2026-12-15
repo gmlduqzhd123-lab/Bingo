@@ -332,3 +332,45 @@ export function reduceLiveSimEvent(room, ev, pl = {}, { matchFn = null } = {}) {
   }
   return {};
 }
+
+export function resolveUniqueLiveAlias(existingEntries, desiredAlias, uid = '') {
+  const base = (String(desiredAlias || '학생').trim() || '학생').slice(0, 14);
+  const list = [...(existingEntries || [])];
+  if (uid) {
+    const sameUid = list.find(e => e && e.uid === uid);
+    if (sameUid && sameUid.alias) return sameUid.alias;
+  }
+  const takenByOther = name => list.some(e => e && e.alias === name && (!uid || e.uid !== uid));
+  if (!takenByOther(base)) return base;
+  for (let n = 2; n < 100; n++) {
+    const suffix = `#${n}`;
+    const cand = base.slice(0, Math.max(1, 16 - suffix.length)) + suffix;
+    if (!takenByOther(cand)) return cand;
+  }
+  return base.slice(0, 11) + '#' + Math.floor(100 + Math.random() * 900);
+}
+
+export function pickBalancedTeamIdx(existingEntries, teamCount) {
+  const n = Math.max(1, Number(teamCount) || 1);
+  const counts = Array.from({ length: n }, () => 0);
+  for (const st of (existingEntries || [])) {
+    if (st && Number.isInteger(st.teamIdx) && st.teamIdx >= 0 && st.teamIdx < n) counts[st.teamIdx]++;
+  }
+  let best = 0;
+  for (let k = 1; k < n; k++) {
+    if (counts[k] < counts[best]) best = k;
+  }
+  return best;
+}
+
+export function rebalanceLiveTeams(studentsMap, teamCount) {
+  const n = Math.max(1, Number(teamCount) || 1);
+  const list = [...studentsMap.values()];
+  shuffle(list);
+  const assignments = [];
+  list.forEach((st, idx) => {
+    st.teamIdx = idx % n;
+    assignments.push({ alias: st.alias, uid: st.uid || '', teamIdx: st.teamIdx });
+  });
+  return assignments;
+}

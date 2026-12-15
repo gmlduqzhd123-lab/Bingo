@@ -89,15 +89,27 @@ export async function gameOver(reason) {
 
 export function showResult() {
   const S = app.S;
-  const { scores, order, rank } = computeStanding(S);
+  const baseStanding = computeStanding(S);
+  const scores = baseStanding.scores;
+  let order = baseStanding.order;
+  let rank = baseStanding.rank;
+  const isCoop = isCoopBossMode(S);
+  const bossDead = isCoop && S.boss.hp <= 0;
+  if (isCoop && S.teams.length >= 2) {
+    order = bossDead ? [0, 1] : [1, 0];
+    rank = k => (order[0] === k ? 1 : 2);
+  }
   const awards = computeAwards(S, order, scores, rank);
+  if (isCoop && S.teams.length >= 2) {
+    awards[0] = bossDead ? '⚔️ 보스 격파!' : '🤝 끝까지 협동!';
+    awards[1] = bossDead ? '🐉 쓰러진 보스' : '🐉 보스 생존';
+  }
   const soloEl = $('#res-solo-stats');
   $('#res-cloud-status').classList.add('hidden');
   $('#r-hof-save').disabled = !!S.hofSaved;
   $('#r-hof-save').textContent = S.hofSaved ? '✅ 명예의 전당 기록됨' : '🏆 명예의 전당 기록';
 
-  if (isCoopBossMode(S)) {
-    const bossDead = S.boss.hp <= 0 || rank(0) < rank(1);
+  if (isCoop) {
     $('#res-headline').textContent = bossDead ? `🎉 대승리! ${S.boss.emoji} ${S.boss.name} 격파!` : `${S.boss.emoji} 보스 생존 (남은 HP ${S.boss.hp}) · 다시 도전!`;
     soloEl.innerHTML = `<span>🤝 우리 반 점수 <b>${scores[0]}점</b></span><span>❤️ 보스 남은 HP <b>${S.boss.hp}/${S.boss.maxHp}</b></span>`;
     soloEl.classList.remove('hidden');
@@ -208,7 +220,7 @@ export function openReviewModal() {
         customQuestions: missed.map(t => ({ ...t.q })),
         setId: prev.setId,
         setName: `${prev.setName || '복습'} (오답 복습)`,
-        teams: prev.teams.map(t => ({ name: t.name, emoji: t.emoji, isAI: t.isAI, aiLevel: t.aiLevel }))
+        teams: prev.teams.map(t => ({ name: t.name, emoji: t.emoji, isAI: t.isAI, aiLevel: t.aiLevel, isBoss: !!t.isBoss }))
       });
     };
   }

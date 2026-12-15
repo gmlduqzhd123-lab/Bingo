@@ -4,10 +4,24 @@ import { createLiveChannel, normalizeRoomCode } from '../utils/realtime.js';
 import { sfx, vibrate, speakText, stopSpeak, isTtsSupported } from '../utils/audio.js';
 import { $, $$, esc, app, actions, show, toast, confetti, openModal, closeModal, liveStatusText, t } from './shared.js';
 
-const NICK_ADJ = ['용감한', '반짝이는', '똑똑한', '재빠른', '신나는', '차분한', '명랑한', '튼튼한', '지혜로운', '다정한'];
-const NICK_NOUN = ['여우', '펭귄', '고래', '토끼', '판다', '호랑이', '다람쥐', '부엉이', '수달', '코알라'];
+const NICK_ADJ = ['용감한', '반짝이는', '똑똑한', '재빠른', '신나는', '차분한', '명랑한', '튼튼한', '지혜로운', '다정한', '씩씩한', '행복한', '활발한', '호기심'];
+const NICK_NOUN = ['여우', '펭귄', '고래', '토끼', '판다', '호랑이', '다람쥐', '부엉이', '수달', '코알라', '사자', '유니콘', '병아리', '돌고래'];
 const STUDENT_AVATARS = ['🦊', '🐧', '🐳', '🐰', '🐼', '🐯', '🐿️', '🦉', '🦦', '🐨', '🦁', '🦄'];
 const RECENT_LIVE_KEY = 'bq_live_recent';
+const LIVE_UID_KEY = 'bq_live_uid';
+
+function getLiveClientUid() {
+  try {
+    let uid = sessionStorage.getItem(LIVE_UID_KEY);
+    if (!uid) {
+      uid = 'u_' + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 6);
+      sessionStorage.setItem(LIVE_UID_KEY, uid);
+    }
+    return uid;
+  } catch {
+    return 'u_' + Math.random().toString(36).slice(2, 10);
+  }
+}
 
 let studentTimerId = null;
 
@@ -139,7 +153,7 @@ function renderLiveStudentScreen() {
       teamBar.querySelectorAll('[data-lsteam]').forEach(b => b.onclick = () => {
         sl.teamIdx = +b.dataset.lsteam;
         saveRecentLiveRoom(sl);
-        sl.ch.send('team_pick', { alias: sl.alias, teamIdx: sl.teamIdx });
+        sl.ch.send('team_pick', { alias: sl.alias, uid: sl.uid, teamIdx: sl.teamIdx });
         sfx('click');
         renderLiveStudentScreen();
       });
@@ -183,13 +197,72 @@ function renderLiveStudentScreen() {
       ? `<div class="ls-timer-bar" id="ls-timer-bar"><div class="ls-timer-fill" id="ls-timer-fill"></div><span id="ls-timer-sec">⏱️ ${q.timerSec}초</span></div>`
       : '';
     const toolsHtml = `<div class="ls-q-tools">
-      ${isTtsSupported() ? '<button type="button" class="pbtn sm white" id="ls-tts">🔊 읽기</button>' : ''}
+      ${isTtsSupported() ? `<button type="button" class="pbtn sm ${q.isListening ? 'blue' : 'white'}" id="ls-tts">${q.isListening ? '🎧 발음 듣기' : '🔊 읽기'}</button>` : ''}
       <button type="button" class="pbtn sm white" id="ls-fdec" title="글자 작게">가-</button>
       <button type="button" class="pbtn sm white" id="ls-finc" title="글자 크게">가+</button>
     </div>`;
     const qStyle = `font-size:${Math.round(20 * (sl.qScale || 1))}px;padding:6px 4px 12px`;
+    const qMaskCls = q.isListening ? (qRes ? ' listen-masked revealed' : ' listen-masked') : '';
+    const listenBannerHtml = q.isListening && !qRes
+      ? '<div class="q-listen-bar"><button type="button" class="pbtn sm blue" id="ls-listen-play">🔊 원어민 발음 듣기</button><span class="hint" style="margin:0">소리를 듣고 정답을 고르세요</span></div>'
+      : '';
 
-    if (q.isMatch && Array.isArray(q.matchPairs) && q.matchPairs.length >= 2) {
+    if (q.isOrder && Array.isArray(q.orderItems) && q.orderItems.length >= 2) {
+      if (!sl.orderState || sl.orderState.qIndex !== q.qIndex) {
+        sl.orderState = { qIndex: q.qIndex, items: shuffle([...q.orderItems]), picked: [] };
+      }
+      const os = sl.orderState;
+      stageEl.innerHTML = `
+        ${buzzHtml}
+        ${timerHtml}
+        ${toolsHtml}
+        ${imgHtml}
+        ${listenBannerHtml}
+        <div class="q-text${qMaskCls}" style="${qStyle}">${formatRichText(q.q)}</div>
+        <div class="q-order-wrap">
+          <div class="q-order-slots" id="ls-order-slots">
+            ${os.picked.length
+              ? os.picked.map((k, pos) => `<button type="button" class="q-order-slot" data-loslot="${pos}" ${qRes ? 'disabled' : ''}><b>${pos + 1}.</b> ${formatRichText(os.items[k])}</button>`).join('')
+              : '<span class="hint" style="margin:0">아래 보기를 순서대로 눌러 채워 주세요</span>'}
+          </div>
+          <div class="q-order-pool">
+            ${os.items.map((txt, k) => {
+              const used = os.picked.includes(k);
+              return `<button type="button" class="q-order-chip${used ? ' used' : ''}" data-lochip="${k}" ${qRes || used ? 'disabled' : ''}>${formatRichText(txt)}</button>`;
+            }).join('')}
+          </div>
+          <div class="q-order-ctrl">
+            <button type="button" class="pbtn sm white" id="ls-order-reset" ${qRes ? 'disabled' : ''}>↩ 다시 고르기</button>
+            <button type="button" class="pbtn gold" id="ls-order-submit" ${qRes || os.picked.length !== os.items.length ? 'disabled' : ''}>✅ 순서 전송</button>
+          </div>
+        </div>
+        ${qRes ? liveResultBannerHtml(qRes, sl.streak)
+          : (sl.pickedAns ? `<div class="ls-submitted-pill">✅ 순서 제출 완료 · 마감 전 변경 가능</div>`
+            : '<p class="hint" style="text-align:center">알맞은 순서대로 보기를 모두 누른 뒤 전송하세요</p>')}`;
+      stageEl.querySelectorAll('[data-lochip]').forEach(b => b.onclick = () => {
+        if (qRes) return;
+        const k = +b.dataset.lochip;
+        if (!os.picked.includes(k)) { os.picked.push(k); sfx('click'); renderLiveStudentScreen(); }
+      });
+      stageEl.querySelectorAll('[data-loslot]').forEach(b => b.onclick = () => {
+        if (qRes) return;
+        os.picked.splice(+b.dataset.loslot, 1);
+        sfx('click');
+        renderLiveStudentScreen();
+      });
+      if ($('#ls-order-reset')) $('#ls-order-reset').onclick = () => { if (!qRes) { os.picked = []; sfx('click'); renderLiveStudentScreen(); } };
+      if ($('#ls-order-submit')) {
+        $('#ls-order-submit').onclick = () => {
+          if (qRes || os.picked.length !== os.items.length) return;
+          const ansStr = os.picked.map(k => os.items[k]).join(' → ');
+          sl.pickedAns = ansStr;
+          sl.ch.send('q_answer', { alias: sl.alias, uid: sl.uid, teamIdx: sl.teamIdx, qIndex: q.qIndex, answer: ansStr });
+          sfx('click');
+          vibrate(18);
+          renderLiveStudentScreen();
+        };
+      }
+    } else if (q.isMatch && Array.isArray(q.matchPairs) && q.matchPairs.length >= 2) {
       if (!sl.matchState || sl.matchState.qIndex !== q.qIndex) {
         sl.matchState = {
           qIndex: q.qIndex,
@@ -206,7 +279,8 @@ function renderLiveStudentScreen() {
         ${timerHtml}
         ${toolsHtml}
         ${imgHtml}
-        <div class="q-text" style="${qStyle}">${formatRichText(q.q)}</div>
+        ${listenBannerHtml}
+        <div class="q-text${qMaskCls}" style="${qStyle}">${formatRichText(q.q)}</div>
         <div class="q-match-grid">
           <div class="q-match-col">
             ${ms.lefts.map((txt, li) => {
@@ -252,7 +326,7 @@ function renderLiveStudentScreen() {
           if (qRes || Object.keys(ms.paired).length < ms.lefts.length) return;
           const ansStr = ms.lefts.map((l, li) => `${l}=${ms.rights[ms.paired[li]]}`).join(', ');
           sl.pickedAns = ansStr;
-          sl.ch.send('q_answer', { alias: sl.alias, teamIdx: sl.teamIdx, qIndex: q.qIndex, answer: ansStr });
+          sl.ch.send('q_answer', { alias: sl.alias, uid: sl.uid, teamIdx: sl.teamIdx, qIndex: q.qIndex, answer: ansStr });
           sfx('click');
           vibrate(18);
           renderLiveStudentScreen();
@@ -290,7 +364,8 @@ function renderLiveStudentScreen() {
         ${timerHtml}
         ${toolsHtml}
         ${imgHtml}
-        <div class="q-text" style="${qStyle}">${formatRichText(q.q)}</div>
+        ${listenBannerHtml}
+        <div class="q-text${qMaskCls}" style="${qStyle}">${formatRichText(q.q)}</div>
         ${optsHtml}
         ${qRes ? liveResultBannerHtml(qRes, sl.streak)
           : (sl.pickedAns ? `<div class="ls-submitted-pill">✅ “${esc(sl.pickedAns)}” 답안 제출 완료 · 마감 전 변경 가능</div>`
@@ -298,7 +373,7 @@ function renderLiveStudentScreen() {
       stageEl.querySelectorAll('[data-lopt]').forEach(b => b.onclick = () => {
         if (qRes) return;
         sl.pickedAns = b.dataset.lopt;
-        sl.ch.send('q_answer', { alias: sl.alias, teamIdx: sl.teamIdx, qIndex: q.qIndex, answer: sl.pickedAns });
+        sl.ch.send('q_answer', { alias: sl.alias, uid: sl.uid, teamIdx: sl.teamIdx, qIndex: q.qIndex, answer: sl.pickedAns });
         sfx('click');
         vibrate(18);
         renderLiveStudentScreen();
@@ -309,7 +384,8 @@ function renderLiveStudentScreen() {
         ${timerHtml}
         ${toolsHtml}
         ${imgHtml}
-        <div class="q-text" style="${qStyle}">${formatRichText(q.q)}</div>
+        ${listenBannerHtml}
+        <div class="q-text${qMaskCls}" style="${qStyle}">${formatRichText(q.q)}</div>
         <form id="ls-sa-form" class="q-sa-form">
           <input id="ls-sa-inp" placeholder="정답 입력" value="${esc(sl.pickedAns || '')}" autocomplete="off" ${qRes ? 'disabled' : ''}>
           <button type="submit" class="pbtn gold" ${qRes ? 'disabled' : ''}>전송</button>
@@ -323,19 +399,19 @@ function renderLiveStudentScreen() {
         const val = $('#ls-sa-inp').value.trim();
         if (!val) return;
         sl.pickedAns = val;
-        sl.ch.send('q_answer', { alias: sl.alias, teamIdx: sl.teamIdx, qIndex: q.qIndex, answer: val });
+        sl.ch.send('q_answer', { alias: sl.alias, uid: sl.uid, teamIdx: sl.teamIdx, qIndex: q.qIndex, answer: val });
         sfx('click');
         vibrate(18);
         renderLiveStudentScreen();
       };
     }
 
-    if ($('#ls-tts')) {
-      $('#ls-tts').onclick = () => {
-        const sp = getSpeechSpec(q.q);
-        speakText(sp.text, sp.lang, 1);
-      };
-    }
+    const speakLiveQ = () => {
+      const sp = getSpeechSpec(q.listen || q.q);
+      speakText(sp.text, sp.lang, q.ttsRate || 1);
+    };
+    if ($('#ls-tts')) $('#ls-tts').onclick = speakLiveQ;
+    if ($('#ls-listen-play')) $('#ls-listen-play').onclick = speakLiveQ;
     if ($('#ls-fdec')) {
       $('#ls-fdec').onclick = () => {
         sl.qScale = Math.max(0.85, +((sl.qScale || 1) - 0.15).toFixed(2));
@@ -352,7 +428,7 @@ function renderLiveStudentScreen() {
       $('#ls-buzz-btn').onclick = () => {
         if (sl.buzzedQ === q.qIndex) return;
         sl.buzzedQ = q.qIndex;
-        sl.ch.send('buzzer', { alias: sl.alias, teamIdx: sl.teamIdx, qIndex: q.qIndex });
+        sl.ch.send('buzzer', { alias: sl.alias, uid: sl.uid, teamIdx: sl.teamIdx, qIndex: q.qIndex });
         sfx('hint');
         vibrate(30);
         renderLiveStudentScreen();
@@ -368,15 +444,66 @@ function renderLiveStudentScreen() {
     const activeQ = r.openIdx >= 0 ? r.tiles[r.openIdx] : null;
     if (activeQ && activeQ.q) {
       const qObj = activeQ.q;
-      const opts = qObj.isOx ? ['O', 'X'] : (Array.isArray(qObj.opts) ? qObj.opts : null);
+      const isROrder = !!(qObj.isOrder && Array.isArray(qObj.orderItems) && qObj.orderItems.length >= 2);
+      const isRMatch = !isROrder && !!(qObj.isMatch && Array.isArray(qObj.matchPairs) && qObj.matchPairs.length >= 2);
+      const opts = isROrder || isRMatch ? null : (qObj.isOx ? ['O', 'X'] : (Array.isArray(qObj.opts) ? qObj.opts : null));
+      const rListenHtml = qObj.isListening && isTtsSupported()
+        ? '<div class="q-listen-bar"><button type="button" class="pbtn sm blue" id="ls-race-tts">🔊 음성 듣기</button></div>'
+        : '';
+      const rMaskCls = qObj.isListening ? ' listen-masked' : '';
+
+      let raceBodyHtml = '';
+      if (isROrder) {
+        if (!r.orderState || r.orderState.idx !== r.openIdx) {
+          r.orderState = { idx: r.openIdx, items: shuffle([...qObj.orderItems]), picked: [] };
+        }
+        const ros = r.orderState;
+        raceBodyHtml = `
+          <div class="q-order-wrap">
+            <div class="q-order-slots">
+              ${ros.picked.length
+                ? ros.picked.map((k, pos) => `<button type="button" class="q-order-slot" data-roslot="${pos}"><b>${pos + 1}.</b> ${formatRichText(ros.items[k])}</button>`).join('')
+                : '<span class="hint" style="margin:0">아래 보기를 순서대로 눌러 주세요</span>'}
+            </div>
+            <div class="q-order-pool">
+              ${ros.items.map((txt, k) => `<button type="button" class="q-order-chip${ros.picked.includes(k) ? ' used' : ''}" data-rochip="${k}" ${ros.picked.includes(k) ? 'disabled' : ''}>${formatRichText(txt)}</button>`).join('')}
+            </div>
+            <div class="q-order-ctrl">
+              <button type="button" class="pbtn sm white" id="ls-rord-reset">↩ 다시</button>
+              <button type="button" class="pbtn gold" id="ls-rord-submit" ${ros.picked.length !== ros.items.length ? 'disabled' : ''}>✅ 순서 제출</button>
+            </div>
+          </div>`;
+      } else if (isRMatch) {
+        if (!r.matchState || r.matchState.idx !== r.openIdx) {
+          r.matchState = { idx: r.openIdx, lefts: qObj.matchPairs.map(p => p.l), rights: shuffle(qObj.matchPairs.map(p => p.r)), selLeft: -1, paired: {} };
+        }
+        const rms = r.matchState;
+        const rOwner = ri => Object.entries(rms.paired).find(([, rv]) => rv === ri)?.[0];
+        raceBodyHtml = `
+          <div class="q-match-grid">
+            <div class="q-match-col">${rms.lefts.map((txt, li) => `<button type="button" class="q-match-btn${rms.selLeft === li ? ' sel' : ''}${rms.paired[li] != null ? ' paired' : ''}" data-rml="${li}"><b>${li + 1}</b> ${formatRichText(txt)}</button>`).join('')}</div>
+            <div class="q-match-col">${rms.rights.map((txt, ri) => { const own = rOwner(ri); return `<button type="button" class="q-match-btn${own != null ? ' paired' : ''}" data-rmr="${ri}">${own != null ? `<b>${+own + 1}</b> ` : ''}${formatRichText(txt)}</button>`; }).join('')}</div>
+          </div>
+          <div class="m-actions" style="margin-top:8px">
+            <button type="button" class="pbtn sm white" id="ls-rmat-reset">↩ 다시 연결</button>
+            <button type="button" class="pbtn gold" id="ls-rmat-submit" ${Object.keys(rms.paired).length < rms.lefts.length ? 'disabled' : ''}>✅ 짝짓기 제출</button>
+          </div>`;
+      } else if (opts) {
+        raceBodyHtml = `<div style="display:flex;flex-direction:column;gap:8px">${opts.map((o, k) => `<button type="button" class="live-opt-btn" data-ropt="${esc(o)}"><b>${qObj.isOx ? (o === 'O' ? '⭕' : '❌') : '①②③④⑤⑥'[k]}</b> ${formatRichText(o)}</button>`).join('')}</div>`;
+      } else {
+        raceBodyHtml = `<form id="ls-race-sa" class="q-sa-form"><input id="ls-race-inp" placeholder="정답 입력" autocomplete="off"><button type="submit" class="pbtn gold">제출</button></form>`;
+      }
+
       stageEl.innerHTML = `
         <div class="ls-my-turn-banner">🏁 내 개인 빙고 · ${r.openIdx + 1}번 칸 도전! (내 점수 ${r.score}점 · 빙고 ${r.bingos}줄)</div>
-        <div class="q-text" style="font-size:19px;padding:8px 4px 12px">${formatRichText(qObj.q)}</div>
-        ${opts ? `<div style="display:flex;flex-direction:column;gap:8px">${opts.map((o, k) => `<button type="button" class="live-opt-btn" data-ropt="${esc(o)}"><b>${qObj.isOx ? (o === 'O' ? '⭕' : '❌') : '①②③④⑤⑥'[k]}</b> ${formatRichText(o)}</button>`).join('')}</div>`
-          : `<form id="ls-race-sa" class="q-sa-form"><input id="ls-race-inp" placeholder="정답 입력" autocomplete="off"><button type="submit" class="pbtn gold">제출</button></form>`}
+        ${rListenHtml}
+        <div class="q-text${rMaskCls}" style="font-size:19px;padding:8px 4px 12px">${formatRichText(qObj.q)}</div>
+        ${raceBodyHtml}
         <div class="m-actions" style="margin-top:10px"><button type="button" class="pbtn sm white" id="ls-race-back">◀ 빙고판으로</button></div>`;
       const gradeRace = ans => {
-        const ok = isLiveAnswerMatch(ans, qObj.a, { isMc: !!opts, q: qObj.q });
+        const ok = isLiveAnswerMatch(ans, qObj.a, { isMc: !!opts, isOrder: isROrder, isMatch: isRMatch, orderItems: qObj.orderItems, matchPairs: qObj.matchPairs, q: qObj.q });
+        r.orderState = null;
+        r.matchState = null;
         if (ok) {
           activeQ.claimed = true;
           r.openIdx = -1;
@@ -390,7 +517,7 @@ function renderLiveStudentScreen() {
           sl.streak++;
           sl.maxStreak = Math.max(sl.maxStreak, sl.streak);
           saveRecentLiveRoom(sl);
-          sl.ch.send('solo_progress', { alias: sl.alias, avatar: sl.avatar, tiles: tilesCnt, bingos, score: r.score });
+          sl.ch.send('solo_progress', { alias: sl.alias, uid: sl.uid, avatar: sl.avatar, tiles: tilesCnt, bingos, score: r.score });
           sfx(bingos > prevBingos ? 'bingo' : 'correct');
           vibrate(bingos > prevBingos ? [40, 30, 60] : 25);
           if (bingos > prevBingos) confetti(50);
@@ -406,9 +533,31 @@ function renderLiveStudentScreen() {
         }
         renderLiveStudentScreen();
       };
+      if ($('#ls-race-tts')) $('#ls-race-tts').onclick = () => { const sp = getSpeechSpec(qObj.listen || qObj.q); speakText(sp.text, sp.lang, qObj.ttsRate || 1); };
+      if (isROrder && r.orderState) {
+        const ros = r.orderState;
+        stageEl.querySelectorAll('[data-rochip]').forEach(b => b.onclick = () => { const k = +b.dataset.rochip; if (!ros.picked.includes(k)) { ros.picked.push(k); sfx('click'); renderLiveStudentScreen(); } });
+        stageEl.querySelectorAll('[data-roslot]').forEach(b => b.onclick = () => { ros.picked.splice(+b.dataset.roslot, 1); sfx('click'); renderLiveStudentScreen(); });
+        if ($('#ls-rord-reset')) $('#ls-rord-reset').onclick = () => { ros.picked = []; sfx('click'); renderLiveStudentScreen(); };
+        if ($('#ls-rord-submit')) $('#ls-rord-submit').onclick = () => { if (ros.picked.length === ros.items.length) gradeRace(ros.picked.map(k => ros.items[k]).join(' → ')); };
+      } else if (isRMatch && r.matchState) {
+        const rms = r.matchState;
+        stageEl.querySelectorAll('[data-rml]').forEach(b => b.onclick = () => { rms.selLeft = +b.dataset.rml; sfx('click'); renderLiveStudentScreen(); });
+        stageEl.querySelectorAll('[data-rmr]').forEach(b => b.onclick = () => {
+          const ri = +b.dataset.rmr;
+          if (rms.selLeft < 0) { toast('먼저 왼쪽 항목을 눌러 주세요'); return; }
+          for (const [k, v] of Object.entries(rms.paired)) if (v === ri) delete rms.paired[k];
+          rms.paired[rms.selLeft] = ri;
+          rms.selLeft = -1;
+          sfx('click');
+          renderLiveStudentScreen();
+        });
+        if ($('#ls-rmat-reset')) $('#ls-rmat-reset').onclick = () => { rms.paired = {}; rms.selLeft = -1; renderLiveStudentScreen(); };
+        if ($('#ls-rmat-submit')) $('#ls-rmat-submit').onclick = () => { if (Object.keys(rms.paired).length === rms.lefts.length) gradeRace(rms.lefts.map((l, li) => `${l}=${rms.rights[rms.paired[li]]}`).join(', ')); };
+      }
       stageEl.querySelectorAll('[data-ropt]').forEach(b => b.onclick = () => gradeRace(b.dataset.ropt));
       if ($('#ls-race-sa')) $('#ls-race-sa').onsubmit = e => { e.preventDefault(); const v = $('#ls-race-inp').value.trim(); if (v) gradeRace(v); };
-      $('#ls-race-back').onclick = () => { r.openIdx = -1; renderLiveStudentScreen(); };
+      $('#ls-race-back').onclick = () => { r.openIdx = -1; r.orderState = null; r.matchState = null; renderLiveStudentScreen(); };
       return;
     }
     const tilesCnt = r.tiles.filter(x => x.claimed).length;
@@ -450,7 +599,7 @@ function renderLiveStudentScreen() {
     stageEl.querySelectorAll('[data-lcard]').forEach(b => b.onclick = () => {
       const idx = +b.dataset.lcard;
       sl.pickedCard = idx;
-      sl.ch.send('card_vote', { alias: sl.alias, teamIdx: sl.teamIdx, cardIdx: idx });
+      sl.ch.send('card_vote', { alias: sl.alias, uid: sl.uid, teamIdx: sl.teamIdx, cardIdx: idx });
       sfx('click');
       vibrate(20);
       renderLiveStudentScreen();
@@ -471,7 +620,7 @@ function renderLiveStudentScreen() {
   stageEl.querySelectorAll('[data-ltile]').forEach(b => b.onclick = () => {
     const idx = +b.dataset.ltile;
     sl.votedTile = idx;
-    sl.ch.send('tile_vote', { alias: sl.alias, teamIdx: sl.teamIdx, tile: idx });
+    sl.ch.send('tile_vote', { alias: sl.alias, uid: sl.uid, teamIdx: sl.teamIdx, tile: idx });
     sfx('click');
     vibrate(15);
     renderLiveStudentScreen();
@@ -497,14 +646,17 @@ export function joinStudentLiveRoom(code, alias, avatar = '🦊', presetTeamIdx 
   stopSpeak();
   if (app.studentLive) app.studentLive.ch.close();
   const cleanAlias = (alias || '학생').trim().slice(0, 12) || '학생';
+  const uid = getLiveClientUid();
   const sl = {
     code,
+    uid,
     alias: cleanAlias,
     avatar: avatar || '🦊',
     teamIdx: Number.isInteger(presetTeamIdx) ? presetTeamIdx : -1,
     status: 'connecting',
     state: null,
     question: null,
+    orderState: null,
     matchState: null,
     race: null,
     cardVote: null,
@@ -528,8 +680,8 @@ export function joinStudentLiveRoom(code, alias, avatar = '🦊', presetTeamIdx 
       sl.status = st;
       renderLiveStudentScreen();
       if (st === 'connected') {
-        sl.ch.send('student_join', { alias: sl.alias, avatar: sl.avatar, teamIdx: sl.teamIdx });
-        sl.ch.send('sync_req', { alias: sl.alias });
+        sl.ch.send('student_join', { alias: sl.alias, uid: sl.uid, avatar: sl.avatar, teamIdx: sl.teamIdx });
+        sl.ch.send('sync_req', { alias: sl.alias, uid: sl.uid });
       }
     },
     onMessage(ev, pl) {
@@ -537,7 +689,31 @@ export function joinStudentLiveRoom(code, alias, avatar = '🦊', presetTeamIdx 
         sl.state = pl;
         sl.votedTile = -1;
         renderLiveStudentScreen();
-      } else if (ev === 'score_sync' && pl.alias === sl.alias) {
+      } else if (ev === 'join_ack' && pl.uid && pl.uid === sl.uid) {
+        let changed = false;
+        if (pl.alias && pl.alias !== sl.alias) {
+          sl.alias = pl.alias;
+          changed = true;
+          toast(`같은 별명이 있어 “${sl.alias}”(으)로 자동 구분됐어요`);
+        }
+        if (Number.isInteger(pl.teamIdx) && pl.teamIdx >= 0 && sl.teamIdx !== pl.teamIdx) {
+          sl.teamIdx = pl.teamIdx;
+          changed = true;
+        }
+        if (changed) {
+          saveRecentLiveRoom(sl);
+          renderLiveStudentScreen();
+        }
+      } else if (ev === 'team_assign' && ((pl.uid && pl.uid === sl.uid) || (!pl.uid && pl.alias === sl.alias))) {
+        if (Number.isInteger(pl.teamIdx) && pl.teamIdx >= 0) {
+          sl.teamIdx = pl.teamIdx;
+          saveRecentLiveRoom(sl);
+          sfx('coin');
+          const tName = sl.state?.teams?.[pl.teamIdx]?.name || `${pl.teamIdx + 1}팀`;
+          toast(`🎲 선생님이 ${tName}(으)로 모둠을 배정했어요!`);
+          renderLiveStudentScreen();
+        }
+      } else if (ev === 'score_sync' && (pl.alias === sl.alias || (pl.uid && pl.uid === sl.uid))) {
         sl.correct = Math.max(sl.correct, Number(pl.correct) || 0);
         sl.total = Math.max(sl.total, Number(pl.total) || 0);
         sl.streak = Number(pl.streak) || sl.streak;
@@ -565,12 +741,17 @@ export function joinStudentLiveRoom(code, alias, avatar = '🦊', presetTeamIdx 
         renderLiveStudentScreen();
       } else if (ev === 'question') {
         sl.question = pl;
+        sl.orderState = null;
         sl.matchState = null;
         sl.cardVote = null;
         sl.pickedCard = -1;
         sl.pickedAns = '';
         sl.lastResult = null;
         renderLiveStudentScreen();
+        if (pl.isListening && isTtsSupported()) {
+          const sp = getSpeechSpec(pl.listen || pl.q);
+          setTimeout(() => speakText(sp.text, sp.lang, pl.ttsRate || 1), 150);
+        }
       } else if (ev === 'question_result') {
         clearStudentTimer();
         const answered = !!(sl.pickedAns && String(sl.pickedAns).trim());
@@ -601,6 +782,7 @@ export function joinStudentLiveRoom(code, alias, avatar = '🦊', presetTeamIdx 
         clearStudentTimer();
         stopSpeak();
         sl.question = null;
+        sl.orderState = null;
         sl.matchState = null;
         sl.pickedAns = '';
         renderLiveStudentScreen();

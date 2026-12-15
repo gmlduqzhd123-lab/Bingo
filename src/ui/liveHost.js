@@ -1,5 +1,5 @@
 import { isLiveAnswerMatch } from '../core/questions.js';
-import { boardN, score } from '../core/engine.js';
+import { boardN, score, resolveUniqueLiveAlias, pickBalancedTeamIdx, rebalanceLiveTeams } from '../core/engine.js';
 import { saveLiveReport, buildLiveReportCsv } from '../utils/storage.js';
 import { makeQRSvg } from '../utils/qr.js';
 import { createLiveChannel } from '../utils/realtime.js';
@@ -127,6 +127,7 @@ export function broadcastLiveQuestionClosed() {
   const liveRoom = app.liveRoom;
   if (!liveRoom) return;
   liveRoom.qIndex = -1;
+  liveRoom.activeTeamIdx = -1;
   liveRoom.currentQPayload = null;
   liveRoom.buzzes = [];
   liveRoom.ch.send('question_closed', {});
@@ -305,11 +306,15 @@ export function openLiveLobbyOverlay() {
         </div>
       </div>
       <div class="m-actions" style="margin-top:8px">
+        ${app.S && app.S.settings.playMode === 'team' && app.S.teams.length > 1 ? '<button type="button" class="pbtn blue" id="ll-balance">🎲 모둠 균등 배정</button>' : ''}
         <button type="button" class="pbtn white" id="ll-copy">📋 참여 주소 복사</button>
         <button type="button" class="pbtn gold big" id="ll-close">🚩 전원 입장 완료 · 게임으로</button>
       </div>
     </div>`;
   ov.classList.add('show');
+  if ($('#ll-balance')) {
+    $('#ll-balance').onclick = () => balanceLiveRoomTeams();
+  }
   $('#ll-copy').onclick = async () => {
     try { await navigator.clipboard.writeText(joinUrl); toast('📋 참여 주소를 복사했어요!'); }
     catch { toast(`방 코드: ${room.code}`); }
@@ -358,13 +363,14 @@ export function refreshLiveHostUI() {
         ? liveRoom.currentQPayload.opts
         : (q && Array.isArray(q.opts) ? q.opts : []);
       baseOpts.forEach(o => counts.set(o, 0));
+      const activeTeamIdx = liveRoom.activeTeamIdx >= 0 ? liveRoom.activeTeamIdx : (S ? S.turn : -1);
       for (const rec of liveRoom.qAnswers.values()) {
         counts.set(rec.answer, (counts.get(rec.answer) || 0) + 1);
-        if (S && rec.teamIdx === S.turn) turnCounts.set(rec.answer, (turnCounts.get(rec.answer) || 0) + 1);
+        if (S && rec.teamIdx === activeTeamIdx) turnCounts.set(rec.answer, (turnCounts.get(rec.answer) || 0) + 1);
       }
       const turnTotal = [...turnCounts.values()].reduce((a, b) => a + b, 0);
       const topTurn = [...turnCounts.entries()].sort((a, b) => b[1] - a[1])[0];
-      const turnTeam = S && S.teams[S.turn];
+      const turnTeam = S && S.teams[activeTeamIdx];
       const barsHtml = [...counts.entries()].map(([k, v]) => {
         const pct = total ? Math.round((v * 100) / total) : 0;
         const isTop = topTurn && topTurn[0] === k && v > 0;
@@ -408,12 +414,25 @@ export function refreshLiveRaceBoard() {
 
 function makeSoloRacePayload(S) {
   const N = Math.min(4, boardN(S));
-  const qs = S.tiles.filter(t => t.q).map(t => ({
-    q: t.q.q,
-    a: t.q.a,
-    opts: t.q.opts ? [...t.q.opts] : null,
-    isOx: !t.q.matchPairs && !t.q.orderItems && (!t.q.opts || t.q.opts.length === 2) && /^(O|X|⭕|❌|참|거짓|TRUE|FALSE)$/i.test(String(t.q.a || '').trim())
-  }));
+  const qs = S.tiles.filter(t => t.q).map(t => {
+    const isOrder = Array.isArray(t.q.orderItems) && t.q.orderItems.length >= 2;
+    const isMatch = !isOrder && Array.isArray(t.q.matchPairs) && t.q.matchPairs.length >= 2;
+    const isListening = !!(S.settings.listeningMode || t.q.listen);
+    const listen = isListening ? (t.q.listen && t.q.listen !== 'auto' ? t.q.listen : t.q.q) : '';
+    return {
+      q: t.q.q,
+      a: t.q.a,
+      opts: !isOrder && !isMatch && t.q.opts ? [...t.q.opts] : null,
+      isOrder,
+      orderItems: isOrder ? [...t.q.orderItems] : null,
+      isMatch,
+      matchPairs: isMatch ? t.q.matchPairs.map(p => ({ l: p.l, r: p.r })) : null,
+      isListening,
+      listen,
+      ttsRate: S.settings.ttsRate || 1,
+      isOx: !isMatch && !isOrder && (!t.q.opts || t.q.opts.length === 2) && /^(O|X|⭕|❌|참|거짓|TRUE|FALSE)$/i.test(String(t.q.a || '').trim())
+    };
+  });
   return { size: N, questions: qs.slice(0, 25), tilePts: S.settings.tilePts || 10, bingoPts: S.settings.bingoPts || 30 };
 }
 
@@ -427,6 +446,18 @@ export function closeHostLiveRoom() {
   refreshLiveHostUI();
   refreshLiveRaceBoard();
   if (app.S && actions.renderBanner) actions.renderBanner();
+}
+
+function balanceLiveRoomTeams() {
+  const room = app.liveRoom;
+  const S = app.S;
+  if (!room || !S || S.settings.playMode !== 'team' || S.teams.length < 2) return;
+  if (!room.students.size) { toast('배정할 참여 학생이 아직 없어요'); return; }
+  const assigned = rebalanceLiveTeams(room.students, S.teams.length);
+  assigned.forEach(a => room.ch.send('team_assign', a));
+  refreshLiveHostUI();
+  sfx('coin');
+  toast(`🎲 ${assigned.length}명의 학생을 ${S.teams.length}개 팀에 균등 배정했어요!`);
 }
 
 function startHostLiveRoom() {
@@ -444,8 +475,10 @@ function startHostLiveRoom() {
     questionStats: new Map(),
     raceProgress: new Map(),
     soloRace: false,
+    autoAssignTeam: true,
     buzzes: [],
     qIndex: -1,
+    activeTeamIdx: -1,
     lastGradedQ: -1,
     currentQPayload: null,
     cardVote: null,
@@ -479,13 +512,19 @@ function startHostLiveRoom() {
         return;
       }
       if (ev === 'student_join') {
-        const prev = room.students.get(who);
-        const tIdx = pl.teamIdx != null ? Number(pl.teamIdx) : (prev ? prev.teamIdx : -1);
+        const uid = String(pl.uid || '').slice(0, 24);
+        const resolved = resolveUniqueLiveAlias(room.students.values(), who, uid);
+        const prev = room.students.get(resolved);
+        let tIdx = pl.teamIdx != null && Number(pl.teamIdx) >= 0 ? Number(pl.teamIdx) : (prev ? prev.teamIdx : -1);
+        if (tIdx < 0 && room.autoAssignTeam && S && S.settings.playMode === 'team' && S.teams.length > 1) {
+          tIdx = pickBalancedTeamIdx(room.students.values(), S.teams.length);
+        }
         const avatar = String(pl.avatar || prev?.avatar || '🦊').slice(0, 4);
-        room.students.set(who, { alias: who, avatar, teamIdx: tIdx, lastSeen: Date.now() });
+        room.students.set(resolved, { alias: resolved, uid, avatar, teamIdx: tIdx, lastSeen: Date.now() });
+        if (uid) room.ch.send('join_ack', { uid, alias: resolved, teamIdx: tIdx });
         refreshLiveHostUI();
         broadcastLiveState();
-        if (room.scores.has(who)) room.ch.send('score_sync', { alias: who, ...room.scores.get(who) });
+        if (room.scores.has(resolved)) room.ch.send('score_sync', { alias: resolved, uid, ...room.scores.get(resolved) });
         if (room.soloRace && S) room.ch.send('solo_race_start', makeSoloRacePayload(S));
         if (room.qIndex >= 0 && room.currentQPayload) room.ch.send('question', room.currentQPayload);
         if (room.cardVote && room.cardVote.active) {
@@ -498,10 +537,12 @@ function startHostLiveRoom() {
           });
         }
       } else if (ev === 'team_pick') {
-        const st = room.students.get(who) || { alias: who, avatar: '🦊', teamIdx: -1, lastSeen: Date.now() };
+        const uid = String(pl.uid || '').slice(0, 24);
+        const st = room.students.get(who) || { alias: who, uid, avatar: '🦊', teamIdx: -1, lastSeen: Date.now() };
         st.teamIdx = Number(pl.teamIdx);
+        if (uid) st.uid = uid;
         st.lastSeen = Date.now();
-        room.students.set(who, st);
+        room.students.set(st.alias, st);
         refreshLiveHostUI();
       } else if (ev === 'student_leave') {
         room.students.delete(who);
@@ -602,9 +643,11 @@ export function openHostLiveModal() {
       <div style="font-size:13px">학생 화면에서 <b>📡 실시간 방</b>을 누르거나 아래 QR을 스캔하세요</div>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px">
         <button type="button" class="pbtn sm blue" id="hl-lobby-btn">🖥️ 대기실(대형 QR) 열기</button>
+        ${app.S.settings.playMode === 'team' && app.S.teams.length > 1 ? '<button type="button" class="pbtn sm ok" id="hl-balance-btn">🎲 모둠 균등 배정</button>' : ''}
         <button type="button" class="pbtn sm white" id="hl-export-csv">📊 수업 리포트(.csv)</button>
       </div>
     </div>
+    ${app.S.settings.playMode === 'team' && app.S.teams.length > 1 ? `<div class="opt-row" style="margin-top:8px"><label for="hl-auto-team">🎲 입장 시 모둠 자동 균등 배정<small>새로 들어오는 학생을 인원이 적은 팀으로 자동 배치해요</small></label><input type="checkbox" id="hl-auto-team" ${liveRoom.autoAssignTeam ? 'checked' : ''}></div>` : ''}
     <div class="opt-row" style="margin-top:8px"><label for="hl-buzzer">🔔 선착순 버저 모드<small>학생 폰에 ‘도전 버저!’ 버튼을 띄워 빠른 순위를 매겨요</small></label><input type="checkbox" id="hl-buzzer" ${app.S.settings.liveBuzzer ? 'checked' : ''}></div>
     <div class="opt-row"><label for="hl-solo-race">🏁 전원 동시 개인 빙고 모드<small>학생 각자 폰에서 자기 빙고판을 풀고 실시간 순위를 겨뤄요</small></label><input type="checkbox" id="hl-solo-race" ${liveRoom.soloRace ? 'checked' : ''}></div>
     <div class="opt-row"><label for="hl-mute-react">🔕 응원 리액션 잠시 끄기<small>설명에 집중해야 할 때 학생 응원 버튼을 일시 정지해요</small></label><input type="checkbox" id="hl-mute-react" ${liveRoom.reactionsMuted ? 'checked' : ''}></div>
@@ -619,6 +662,13 @@ export function openHostLiveModal() {
       <button type="button" class="pbtn gold" id="m-close">계속 진행</button>
     </div>`, 'narrow', 'info');
   $('#hl-lobby-btn').onclick = () => { closeModal(); openLiveLobbyOverlay(); };
+  if ($('#hl-balance-btn')) $('#hl-balance-btn').onclick = () => balanceLiveRoomTeams();
+  if ($('#hl-auto-team')) {
+    $('#hl-auto-team').onchange = e => {
+      liveRoom.autoAssignTeam = e.target.checked;
+      toast(liveRoom.autoAssignTeam ? '🎲 새 학생을 인원 적은 팀으로 자동 배정해요' : '✋ 학생들이 직접 팀을 고르도록 바꿨어요');
+    };
+  }
   $('#hl-export-csv').onclick = () => exportLiveReportCsv();
   $('#hl-buzzer').onchange = e => {
     app.S.settings.liveBuzzer = e.target.checked;

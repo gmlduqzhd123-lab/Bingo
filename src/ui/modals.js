@@ -14,6 +14,9 @@ import {
   loadLessonChecklist,
   saveLessonChecklist,
   loadMyCloudCodes,
+  loadLiveReports,
+  clearLiveReports,
+  buildLiveReportCsv,
   loadHallOfFame,
   clearHallOfFame,
   loadWrongBank,
@@ -43,6 +46,7 @@ import {
   deletePublicLibraryItem
 } from '../utils/cloud.js';
 import { sfx, ac, speakText, stopSpeak, isTtsSupported } from '../utils/audio.js';
+import { hydrateImages } from '../utils/imageStore.js';
 import { printQuestionSheet } from './print.js';
 import {
   $,
@@ -360,26 +364,126 @@ export function openHallOfFameModal() {
   drawHof();
 }
 
-export function openAnalyticsLookupModal() {
-  const codes = loadMyCloudCodes();
+function downloadLiveReportFile(rep) {
+  if (!rep) return;
+  const csv = buildLiveReportCsv(rep);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `실시간_수업_리포트_${rep.code || 'bingo'}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  sfx('coin');
+  toast('📊 실시간 수업 리포트(.csv)를 저장했어요!');
+}
+
+export function openLiveReportDetailModal(rep) {
+  if (!rep) return;
+  const students = Array.isArray(rep.students) ? rep.students : [];
+  const hard = Array.isArray(rep.hardQuestions) ? rep.hardQuestions : [];
+  const totAns = students.reduce((s, x) => s + (Number(x.total) || 0), 0);
+  const totCor = students.reduce((s, x) => s + (Number(x.correct) || 0), 0);
+  const avgAcc = totAns ? Math.round((totCor * 100) / totAns) : 0;
+  const dateStr = rep.date ? new Date(rep.date).toLocaleString('ko-KR') : '';
   openModal(`
-    <p class="m-title">📊 학급 복습 현황 조회</p>
-    <p class="m-desc">최근 공유한 코드를 누르거나 6자리 코드를 직접 입력해 주세요.</p>
-    <form id="an-form" class="q-sa-form" style="margin-top:12px">
-      <input type="text" id="an-code-inp" maxlength="8" placeholder="6자리 코드" style="text-transform:uppercase;letter-spacing:3px">
-      <button type="submit" class="pbtn blue">조회</button>
-    </form>
-    ${codes.length ? `<div class="set-list" style="margin-top:10px">${codes.map(c => `<div class="item"><div class="nm">☁️ <b>${esc(c.code)}</b> · ${esc(c.title)} <span class="n">(${c.count}문제)</span></div><button type="button" class="pbtn sm blue" data-ancode="${esc(c.code)}" data-antitle="${esc(c.title)}">현황 보기</button></div>`).join('')}</div>`
-      : '<p class="hint" style="text-align:center">아직 이 기기에서 공유한 클라우드 코드가 없어요.</p>'}
-    <div class="m-actions"><button type="button" class="pbtn white" id="m-close">닫기</button></div>`, 'narrow', 'info');
+    <p class="m-title">📡 실시간 수업 리포트</p>
+    <p class="m-desc">“${esc(rep.setName || '빙고 퀴즈')}” · 방 코드 <b>${esc(rep.code || '')}</b>${dateStr ? ` · ${esc(dateStr)}` : ''}</p>
+    <div class="dash-summary">
+      <div class="dash-stat"><b>${rep.totalStudents || students.length}명</b><small>참여 학생</small></div>
+      <div class="dash-stat"><b>${avgAcc}%</b><small>전체 정답률</small></div>
+      <div class="dash-stat"><b>${totAns}회</b><small>누적 응답</small></div>
+      <div class="dash-stat"><b>${hard.length}문제</b><small>오답 발생</small></div>
+    </div>
+    <h4 style="margin:14px 0 6px;text-align:left">🔥 오답률 높은 문제 TOP ${Math.min(5, Math.max(1, hard.length))}</h4>
+    ${hard.length ? `<div class="dash-missed">${hard.slice(0, 5).map((hq, idx) => {
+      const tot = (Number(hq.correct) || 0) + (Number(hq.wrong) || 0);
+      const wrongPct = tot ? Math.round(((Number(hq.wrong) || 0) * 100) / tot) : 0;
+      return `<div class="dash-missed-row">
+        <div style="font-weight:800;font-size:13.5px;text-align:left">${idx + 1}. ${esc(hq.q)} <span style="color:#dc2626">(오답 ${hq.wrong}/${tot} · ${wrongPct}%)</span></div>
+        <div class="dash-bar-track"><div class="dash-bar-fill" style="width:${Math.max(10, wrongPct)}%"></div></div>
+      </div>`;
+    }).join('')}</div>`
+    : '<div class="hint" style="text-align:left">오답으로 집계된 문제가 없어요! 👏</div>'}
+    <h4 style="margin:14px 0 6px;text-align:left">👥 학생별 참여 기록 (${students.length}명)</h4>
+    ${students.length ? `<div class="log-list" style="max-height:190px;text-align:left">${students.map(s => {
+      const acc = s.total ? Math.round((s.correct * 100) / s.total) : 0;
+      return `<div><b>${esc(s.avatar || '🦊')} ${esc(s.alias)}</b> <span style="color:var(--muted)">(${esc(s.teamName || '미선택')})</span> · ⭕${s.correct}/${s.total} (${acc}%)${s.maxStreak >= 2 ? ` · 🔥${s.maxStreak}` : ''}${s.buzzes ? ` · 🔔${s.buzzes}` : ''}</div>`;
+    }).join('')}</div>`
+    : '<div class="hint" style="text-align:left">기록된 학생 응답이 없어요.</div>'}
+    <div class="m-actions">
+      <button type="button" class="pbtn blue" id="lrd-csv">📥 수업 리포트(.csv) 저장</button>
+      <button type="button" class="pbtn white" id="lrd-back">◀ 목록으로</button>
+      <button type="button" class="pbtn gold" id="m-close">닫기</button>
+    </div>`, 'wide', 'info');
+  $('#lrd-csv').onclick = () => downloadLiveReportFile(rep);
+  $('#lrd-back').onclick = () => openAnalyticsLookupModal('live');
   $('#m-close').onclick = closeModal;
-  $('#an-form').onsubmit = e => {
-    e.preventDefault();
-    const code = normalizeCode($('#an-code-inp').value);
-    if (!code) { toast('6자리 코드를 입력해 주세요'); return; }
-    openAnalyticsModal(code, '');
+}
+
+export function openAnalyticsLookupModal(initialTab = 'cloud') {
+  let tab = initialTab === 'live' ? 'live' : 'cloud';
+  const draw = () => {
+    const codes = loadMyCloudCodes();
+    const reports = loadLiveReports();
+    const bodyHtml = tab === 'live'
+      ? (reports.length
+        ? `<div class="lr-list">${reports.map((r, idx) => {
+            const dt = r.date ? new Date(r.date).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+            return `<div class="lr-card">
+              <div class="lr-info">
+                <b>📡 ${esc(r.setName || '빙고 퀴즈')}</b>
+                <small>방 ${esc(r.code)} · 👥 ${r.totalStudents || (r.students || []).length}명 · 오답 ${(r.hardQuestions || []).length}문항${dt ? ` · ${esc(dt)}` : ''}</small>
+              </div>
+              <div class="lr-acts">
+                <button type="button" class="pbtn sm blue" data-lrview="${idx}">상세</button>
+                <button type="button" class="pbtn sm white" data-lrcsv="${idx}">📥 CSV</button>
+              </div>
+            </div>`;
+          }).join('')}</div>`
+        : '<p class="hint" style="text-align:center;padding:18px 8px">저장된 실시간 수업 리포트가 아직 없어요.<br>게임 중 📡 실시간 방을 운영하고 경기를 마치면 이곳에 자동 보관돼요.</p>')
+      : `<p class="m-desc" style="margin-bottom:8px">최근 공유한 코드를 누르거나 6자리 코드를 직접 입력해 주세요.</p>
+        <form id="an-form" class="q-sa-form">
+          <input type="text" id="an-code-inp" maxlength="8" placeholder="6자리 코드" style="text-transform:uppercase;letter-spacing:3px">
+          <button type="submit" class="pbtn blue">조회</button>
+        </form>
+        ${codes.length ? `<div class="set-list" style="margin-top:10px">${codes.map(c => `<div class="item"><div class="nm">☁️ <b>${esc(c.code)}</b> · ${esc(c.title)} <span class="n">(${c.count}문제)</span></div><button type="button" class="pbtn sm blue" data-ancode="${esc(c.code)}" data-antitle="${esc(c.title)}">현황 보기</button></div>`).join('')}</div>`
+          : '<p class="hint" style="text-align:center">아직 이 기기에서 공유한 클라우드 코드가 없어요.</p>'}`;
+
+    const box = openModal(`
+      <p class="m-title">📊 학급 복습 · 실시간 리포트</p>
+      <div class="ed-tabs" style="justify-content:center;margin:8px 0 12px" role="tablist">
+        <button type="button" class="${tab === 'cloud' ? 'on' : ''}" data-antab="cloud" role="tab" aria-selected="${tab === 'cloud'}">☁️ 공유 코드 복습 (${codes.length})</button>
+        <button type="button" class="${tab === 'live' ? 'on' : ''}" data-antab="live" role="tab" aria-selected="${tab === 'live'}">📡 실시간 수업 리포트 (${reports.length})</button>
+      </div>
+      ${bodyHtml}
+      <div class="m-actions">
+        ${tab === 'live' && reports.length ? '<button type="button" class="pbtn sm bad" id="lr-clear">🗑️ 리포트 비우기</button>' : ''}
+        <button type="button" class="pbtn white" id="m-close">닫기</button>
+      </div>`, 'narrow', 'info');
+
+    box.querySelectorAll('[data-antab]').forEach(b => b.onclick = () => { tab = b.dataset.antab; sfx('click'); draw(); });
+    if ($('#an-form')) {
+      $('#an-form').onsubmit = e => {
+        e.preventDefault();
+        const code = normalizeCode($('#an-code-inp').value);
+        if (!code) { toast('6자리 코드를 입력해 주세요'); return; }
+        openAnalyticsModal(code, '');
+      };
+    }
+    box.querySelectorAll('[data-ancode]').forEach(b => b.onclick = () => openAnalyticsModal(b.dataset.ancode, b.dataset.antitle || ''));
+    box.querySelectorAll('[data-lrview]').forEach(b => b.onclick = () => openLiveReportDetailModal(reports[+b.dataset.lrview]));
+    box.querySelectorAll('[data-lrcsv]').forEach(b => b.onclick = () => downloadLiveReportFile(reports[+b.dataset.lrcsv]));
+    if ($('#lr-clear')) {
+      $('#lr-clear').onclick = async () => {
+        if (!(await confirmModal({ title: '저장된 실시간 수업 리포트를 모두 지울까요?', okText: '비우기', danger: true }))) return;
+        clearLiveReports();
+        toast('실시간 수업 리포트를 비웠어요');
+        draw();
+      };
+    }
+    $('#m-close').onclick = closeModal;
   };
-  $$('[data-ancode]').forEach(b => b.onclick = () => openAnalyticsModal(b.dataset.ancode, b.dataset.antitle || ''));
+  draw();
 }
 
 export async function openAnalyticsModal(rawCode, title = '') {
@@ -496,7 +600,16 @@ export function openWeakBankModal() {
         const sz = prioritized.length > 16 ? 5 : (prioritized.length <= 9 ? 3 : 4);
         actions.startGame({
           settings: { ...st, boardSize: sz, golden: Math.min(st.golden, 2), roundLimit: 0, bingoGoal: 0 },
-          customQuestions: prioritized.map(x => ({ q: x.q, a: x.a, opts: x.opts ? [...x.opts] : null, explain: x.explain || '', img: x.img || '' })),
+          customQuestions: prioritized.map(x => ({
+            q: x.q,
+            a: x.a,
+            opts: x.opts ? [...x.opts] : null,
+            orderItems: Array.isArray(x.orderItems) && x.orderItems.length >= 2 ? [...x.orderItems] : null,
+            matchPairs: Array.isArray(x.matchPairs) && x.matchPairs.length >= 2 ? x.matchPairs.map(p => ({ l: p.l, r: p.r })) : null,
+            listen: x.listen || '',
+            explain: x.explain || '',
+            img: x.img || ''
+          })),
           setId: '__weak_bank__',
           setName: '🔥 내 약점 오답 복습'
         });
@@ -538,7 +651,18 @@ export function openFlashcardModal({ title = '1분 플래시카드', questions =
 
   const draw = () => {
     const item = deck[idx];
-    const ttsBtn = isTtsSupported() ? '<button type="button" class="pbtn sm white" id="fc-tts">🔊 읽기</button>' : '';
+    const hasListen = !!(item.listen && String(item.listen).trim());
+    const ttsBtn = isTtsSupported() ? `<button type="button" class="pbtn sm ${hasListen ? 'blue' : 'white'}" id="fc-tts">${hasListen ? '🎧 발음 듣기' : '🔊 읽기'}</button>` : '';
+    const frontPreviewHtml = Array.isArray(item.orderItems) && item.orderItems.length >= 2
+      ? `<div class="fc-preview-chips">${[...item.orderItems].sort((a, b) => a.localeCompare(b, 'ko')).map(v => `<span>${formatRichText(v)}</span>`).join('')}</div>`
+      : (Array.isArray(item.matchPairs) && item.matchPairs.length >= 2
+        ? `<div class="fc-preview-chips">${item.matchPairs.map(p => `<span>${formatRichText(p.l)}</span>`).join('')}</div>`
+        : '');
+    const typeTag = Array.isArray(item.orderItems) && item.orderItems.length >= 2
+      ? '🔢 순서 배열 · 눌러서 정답 확인'
+      : (Array.isArray(item.matchPairs) && item.matchPairs.length >= 2
+        ? '🔗 짝짓기 · 눌러서 정답 확인'
+        : (hasListen ? '🎧 듣기 · 눌러서 정답 확인' : '문제 · 눌러서 정답 확인'));
     openModal(`
       <p class="m-title">🃏 1분 플래시카드 예습</p>
       <p class="m-desc">${esc(title)} · <b>${idx + 1} / ${deck.length}</b>${known ? ` · ✅ 알아요 ${known}개` : ''}</p>
@@ -546,9 +670,10 @@ export function openFlashcardModal({ title = '1분 플래시카드', questions =
         <button type="button" class="fc-card${flipped ? ' flipped' : ''}" id="fc-card" aria-label="눌러서 정답 뒤집기">
           <div class="fc-inner">
             <div class="fc-face fc-front">
-              <span class="fc-tag">문제 · 눌러서 정답 확인</span>
+              <span class="fc-tag">${typeTag}</span>
               ${renderImgTag(item.img, 'q-img', '문제 그림', 'max-height:140px')}
               <div class="fc-q">${formatRichText(item.q)}</div>
+              ${frontPreviewHtml}
             </div>
             <div class="fc-face fc-back">
               <span class="fc-tag ok">정답 &amp; 해설</span>
@@ -567,6 +692,7 @@ export function openFlashcardModal({ title = '1분 플래시카드', questions =
         <button type="button" class="pbtn sm white" id="fc-next" ${idx >= deck.length - 1 ? 'disabled' : ''}>다음 ▶</button>
       </div>
       <div class="m-actions"><button type="button" class="pbtn gold" id="m-close">예습 끝내기</button></div>`, 'narrow', 'info', () => stopSpeak());
+    hydrateImages($('#fc-card'));
 
     $('#fc-card').onclick = e => {
       if (e.target.closest('img.q-img')) return;
@@ -576,7 +702,8 @@ export function openFlashcardModal({ title = '1분 플래시카드', questions =
     };
     if ($('#fc-tts')) {
       $('#fc-tts').onclick = () => {
-        const sp = getSpeechSpec(item.q);
+        const src = item.listen && item.listen !== 'auto' ? item.listen : item.q;
+        const sp = getSpeechSpec(src);
         speakText(sp.text, sp.lang, app.setup.settings.ttsRate || 1);
       };
     }

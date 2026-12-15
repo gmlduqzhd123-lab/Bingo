@@ -166,6 +166,9 @@ export function recordWrongQuestion(qObj) {
     q: String(qObj.q).trim(),
     a: String(qObj.a).trim(),
     opts: Array.isArray(qObj.opts) && qObj.opts.length > 1 ? [...qObj.opts] : null,
+    orderItems: Array.isArray(qObj.orderItems) && qObj.orderItems.length >= 2 ? [...qObj.orderItems] : null,
+    matchPairs: Array.isArray(qObj.matchPairs) && qObj.matchPairs.length >= 2 ? qObj.matchPairs.map(p => ({ l: p.l, r: p.r })) : null,
+    listen: qObj.listen ? String(qObj.listen).trim() : '',
     explain: qObj.explain ? String(qObj.explain).trim() : '',
     img: qObj.img ? String(qObj.img).trim() : '',
     misses: idx >= 0 ? (Number(list[idx].misses) || 1) + 1 : 1,
@@ -479,6 +482,10 @@ export function saveLiveReport(report) {
   list.unshift(rec);
   store('bq_live_reports', list.slice(0, 20));
   return rec;
+}
+
+export function clearLiveReports() {
+  return store('bq_live_reports', []);
 }
 
 export function buildLiveReportCsv(report) {

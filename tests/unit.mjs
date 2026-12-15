@@ -251,4 +251,38 @@ assert(LESSON_CHECKLIST_ITEMS.length === 5);
 storage.saveLessonChecklist({ chk_set: true, chk_share: true });
 assert.equal(storage.loadLessonChecklist().chk_share, true);
 
-console.log('단위 테스트 통과: CORE 39종·세트 15종(교육과정 5종 포함)·학년필터/수업가이드·짝짓기/빈칸생성/품질진단·리포트CSV·보스전·실시간 시뮬레이션 정상');
+// 13. Live order grading, weak-bank rich preservation, nick dedup & balanced team assignment
+const { normalizeOrderAnswer, isLiveAnswerMatch } = await import('../src/core/questions.js');
+assert.equal(normalizeOrderAnswer('알 > 애벌레 > 번데기'), normalizeOrderAnswer('알 → 애벌레 → 번데기'));
+assert(isLiveAnswerMatch('알 → 애벌레 → 번데기', '알 > 애벌레 > 번데기', { isOrder: true }));
+assert(!isLiveAnswerMatch('애벌레 → 알 → 번데기', '알 > 애벌레 > 번데기', { isOrder: true }));
+
+storage.clearWrongBank();
+storage.recordWrongQuestion({
+  q: '한살이 순서?',
+  a: '알 → 애벌레 → 번데기',
+  orderItems: ['알', '애벌레', '번데기'],
+  listen: 'butterfly'
+});
+const wbSaved = storage.loadWrongBank()[0];
+assert.deepEqual(wbSaved.orderItems, ['알', '애벌레', '번데기']);
+assert.equal(wbSaved.listen, 'butterfly');
+
+const { resolveUniqueLiveAlias, pickBalancedTeamIdx, rebalanceLiveTeams } = await import('../src/core/engine.js');
+const stuList = [{ alias: '민수', uid: 'u1', teamIdx: 0 }, { alias: '지영', uid: 'u2', teamIdx: 0 }];
+assert.equal(resolveUniqueLiveAlias(stuList, '민수', 'u1'), '민수');
+assert.equal(resolveUniqueLiveAlias(stuList, '민수', 'u3'), '민수#2');
+assert.equal(pickBalancedTeamIdx(stuList, 3), 1);
+const stuMap = new Map([
+  ['a', { alias: 'a', uid: 'u1', teamIdx: 0 }],
+  ['b', { alias: 'b', uid: 'u2', teamIdx: 0 }],
+  ['c', { alias: 'c', uid: 'u3', teamIdx: 0 }],
+  ['d', { alias: 'd', uid: 'u4', teamIdx: 0 }]
+]);
+const rebal = rebalanceLiveTeams(stuMap, 2);
+assert.equal(rebal.filter(x => x.teamIdx === 0).length, 2);
+assert.equal(rebal.filter(x => x.teamIdx === 1).length, 2);
+storage.clearLiveReports();
+assert.equal(storage.loadLiveReports().length, 0);
+
+console.log('단위 테스트 통과: CORE 39종·세트 15종·실시간 순서채점/별명중복방지/모둠자동배정·약점보존·수업가이드·보스전 정상');

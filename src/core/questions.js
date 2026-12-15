@@ -310,9 +310,22 @@ export function normalizeMatchAnswer(val) {
     .join('|');
 }
 
+export function normalizeOrderAnswer(val) {
+  return String(val || '')
+    .split(/\s*(?:→|>|->)\s*/)
+    .map(s => s.replace(/\s+/g, ' ').trim().toLowerCase())
+    .filter(Boolean)
+    .join('→');
+}
+
 export function isLiveAnswerMatch(picked, correctAnswer, qPayload) {
   if (!picked || !String(picked).trim()) return false;
-  if (qPayload?.isMatch) {
+  if (qPayload?.isOrder || (Array.isArray(qPayload?.orderItems) && qPayload.orderItems.length >= 2)) {
+    const np = normalizeOrderAnswer(picked);
+    const na = normalizeOrderAnswer(correctAnswer);
+    return !!(np && na && np === na);
+  }
+  if (qPayload?.isMatch || (Array.isArray(qPayload?.matchPairs) && qPayload.matchPairs.length >= 2)) {
     const np = normalizeMatchAnswer(picked);
     const na = normalizeMatchAnswer(correctAnswer);
     return !!(np && na && np === na);

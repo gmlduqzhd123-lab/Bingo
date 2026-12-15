@@ -264,13 +264,19 @@ export function openQuestion(i, stealOpts = null) {
   const tilePts = Number(tile.pts) > 0 ? Number(tile.pts) : 0;
 
   if (app.liveRoom && actions.broadcastLiveQuestion) {
+    app.liveRoom.activeTeamIdx = actorIdx;
     actions.broadcastLiveQuestion({
       qIndex: i,
       q: q.q,
       opts,
       isMc: !!opts,
+      isOrder,
+      orderItems: isOrder ? [...q.orderItems] : null,
       isMatch,
       matchPairs: isMatch ? q.matchPairs : null,
+      isListening,
+      listen: isListening ? speechSrc : '',
+      ttsRate: S.settings.ttsRate || 1,
       img: q.img || '',
       timerSec: S.settings.timer || 0,
       startedAt: Date.now()
@@ -381,6 +387,10 @@ export function openQuestion(i, stealOpts = null) {
           actorIdx = nextIdx;
           team = S.teams[actorIdx];
           isSteal = actorIdx !== origTurn;
+          if (app.liveRoom) {
+            app.liveRoom.activeTeamIdx = actorIdx;
+            if (actions.refreshLiveHostUI) actions.refreshLiveHostUI();
+          }
           const hb = $('#q-head-bar');
           if (hb) hb.style.setProperty('--c', team.color);
           const ha = $('#q-head-actor');
@@ -672,7 +682,7 @@ export function openQuestion(i, stealOpts = null) {
         $('#q-msg').innerHTML = `❌ 내 답: “${esc(val)}” — 정답과 조금 달라요<div class="q-sa-guide">💡 띄어쓰기나 말이 조금 달라도 뜻이 같으면 <b>⭕ 맞았어요</b>를 눌러도 돼요!</div>`;
         const act = $('#q-actions');
         act.innerHTML = '<button type="button" class="pbtn ok" id="q-sa-override">⭕ 맞았어요<kbd class="kh">O</kbd></button><button type="button" class="pbtn bad" id="q-sa-confirm-no">❌ 틀렸어요 ▶<kbd class="kh">X</kbd></button>';
-        $('#q-sa-override').onclick = () => { sfx('correct'); if (actions.broadcastLiveQuestionResult) actions.broadcastLiveQuestionResult({ qIndex: i, correctAnswer: q.a, ok: true, teamName: team.name }); goNextNow(true); };
+        $('#q-sa-override').onclick = () => { sfx('correct'); goNextNow(true); };
         $('#q-sa-confirm-no').onclick = () => goNextNow(false);
         $('#q-sa-confirm-no').focus();
       }
@@ -683,7 +693,7 @@ export function openQuestion(i, stealOpts = null) {
       box.querySelectorAll('#q-reveal,#q-cancel,#q-pause,#q-plus10,#q-sa-input,#q-sa-submit,#q-sa-hint').forEach(b => { b.disabled = true; });
       const act = $('#q-actions');
       act.innerHTML = '<button type="button" class="pbtn ok" id="q-sa-override">⭕ 맞혔어요<kbd class="kh">O</kbd></button><button type="button" class="pbtn bad" id="q-sa-confirm-no">❌ 틀렸어요 ▶<kbd class="kh">X</kbd></button>';
-      $('#q-sa-override').onclick = () => { sfx('correct'); if (actions.broadcastLiveQuestionResult) actions.broadcastLiveQuestionResult({ qIndex: i, correctAnswer: q.a, ok: true, teamName: team.name }); goNextNow(true); };
+      $('#q-sa-override').onclick = () => { sfx('correct'); goNextNow(true); };
       $('#q-sa-confirm-no').onclick = () => goNextNow(false);
       $('#q-sa-confirm-no').focus();
     };
