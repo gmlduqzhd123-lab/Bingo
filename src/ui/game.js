@@ -3,7 +3,7 @@ import { parseQuestions, isOXQuestion } from '../core/questions.js';
 import { shuffle, getLines, neighbors, emptyStats, boardN, lineOwners, tileCount, bingoCount, score, computeStanding, assignJeopardyPoints } from '../core/engine.js';
 import { load, getSet, addHallOfFameEntry, selectPooledQuestions } from '../utils/storage.js';
 import { AU, saveAudio, volLabel, ac, sfx, bgmStart, bgmStop, setBgmStyle } from '../utils/audio.js';
-import { $, $$, esc, app, actions, applyTheme, applyMotion, applyBigScreen, applyColorblind, applyLang, show, toast, announce, openModal, closeModal, confirmModal, saveGame, teamTag, addLog } from './shared.js';
+import { $, $$, esc, app, actions, applyTheme, applyMotion, applyBigScreen, applyColorblind, applyLang, show, toast, announce, openModal, closeModal, confirmModal, saveSetup, saveGame, teamTag, addLog } from './shared.js';
 import { initBoard, render, renderTop, renderBingoLines, closeMoreMenu, toggleFullscreen, openQuickSettings, openTeamManage } from './board.js';
 import { initQuestion, pickTile } from './question.js';
 import { initRewards, scheduleAITurn, showCards, applyTeamEffect, pickTeam, detonateBomb, finishAction } from './rewards.js';
@@ -276,6 +276,16 @@ export function initGame() {
     else if (act === 'sfx') $('#g-sfx').click();
     else if (act === 'vol') $('#g-vol').click();
     else if (act === 'log') $('#g-log').click();
+    else if (act === 'bigscreen') {
+      const next = !app.setup.settings.bigScreen;
+      app.setup.settings.bigScreen = next;
+      if (app.S) app.S.settings.bigScreen = next;
+      applyBigScreen(next);
+      saveSetup();
+      if (app.S) saveGame();
+      sfx('click');
+      toast(next ? '🖥️ 전자칠판 대형 모드를 켰어요!' : '🖥️ 기본 화면 크기로 돌아왔어요');
+    }
     else if (act === 'fs') toggleFullscreen();
     else if (act === 'keys' && actions.openShortcutsModal) actions.openShortcutsModal();
     else if (act === 'help' && actions.openHowto) actions.openHowto();

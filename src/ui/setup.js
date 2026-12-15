@@ -148,6 +148,20 @@ function renderSetPicker() {
   });
 
   const ordered = [...filtered].sort((a, b) => (favs.includes(b.id) ? 1 : 0) - (favs.includes(a.id) ? 1 : 0));
+  const statusEl = $('#set-filter-status');
+  if (statusEl) {
+    const isFiltered = setGradeFilter !== 'all' || setFilter !== 'all' || !!q;
+    statusEl.innerHTML = isFiltered
+      ? `<span>표시 중 <b>${ordered.length}</b> / ${sets.length}세트</span><button type="button" class="set-filter-reset" id="btn-set-filter-reset">↺ 필터 초기화</button>`
+      : `<span>전체 <b>${sets.length}</b>세트 · 2022 교육과정 맞춤 포함</span>`;
+    const resetBtn = $('#btn-set-filter-reset');
+    if (resetBtn) {
+      resetBtn.onclick = () => {
+        sfx('click');
+        setSetupSetFilters({ grade: 'all', subject: 'all', query: '' });
+      };
+    }
+  }
   $('#set-cards').innerHTML = ordered.length
     ? ordered.map(s => {
         const cnt = parseQuestions(s.text).list.length;

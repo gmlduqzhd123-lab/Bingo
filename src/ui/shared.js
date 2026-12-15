@@ -429,11 +429,13 @@ export function openModal(html, size = '', type = 'generic', onClose = null) {
   if (!$('#modal').classList.contains('show')) modalLastFocus = document.activeElement;
   const b = $('#modal-box');
   b.className = size;
-  b.innerHTML = html;
+  const dismissible = type === 'info' || type === 'settings' || type === 'manage';
+  b.innerHTML = (dismissible ? '<button type="button" class="modal-x-btn" id="modal-x-close" aria-label="창 닫기" title="닫기 (Esc)">✕</button>' : '') + html;
+  if (dismissible && $('#modal-x-close')) $('#modal-x-close').onclick = closeModal;
   $('#modal').classList.add('show');
   hydrateImages(b);
   b.scrollTop = 0;
-  const firstFocus = b.querySelector('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[href]');
+  const firstFocus = b.querySelector('button:not(:disabled):not(.modal-x-btn),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[href]');
   if (firstFocus && firstFocus.offsetParent !== null) firstFocus.focus();
   else b.focus();
   return b;

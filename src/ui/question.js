@@ -543,13 +543,13 @@ export function openQuestion(i, stealOpts = null) {
       const subBtn = $('#q-match-submit');
       if (!lEl || !rEl) return;
       lEl.innerHTML = matchLefts.map((l, li) => {
-        const cls = 'q-match-btn' + (selLeft === li ? ' sel' : '') + (paired[li] != null ? ' paired' : '');
+        const cls = 'q-match-btn' + (selLeft === li ? ' sel' : '') + (paired[li] != null ? ` paired pair-${li % 4}` : '');
         return `<button type="button" class="${cls}" data-ml="${li}" ${answered ? 'disabled' : ''}><b>${li + 1}</b> ${formatRichText(l)}</button>`;
       }).join('');
       rEl.innerHTML = matchRights.map((r, ri) => {
         const ownerEntry = Object.entries(paired).find(([, rv]) => rv === ri);
         const owner = ownerEntry ? +ownerEntry[0] : -1;
-        const cls = 'q-match-btn' + (owner >= 0 ? ' paired' : '');
+        const cls = 'q-match-btn' + (owner >= 0 ? ` paired pair-${owner % 4}` : '');
         return `<button type="button" class="${cls}" data-mr="${ri}" ${answered ? 'disabled' : ''}>${owner >= 0 ? `<b>${owner + 1}</b> ` : ''}${formatRichText(r)}</button>`;
       }).join('');
       if (subBtn) subBtn.disabled = answered || Object.keys(paired).length < matchLefts.length;
@@ -609,7 +609,7 @@ export function openQuestion(i, stealOpts = null) {
       const subBtn = $('#q-order-submit');
       if (!slotsEl || !poolEl) return;
       slotsEl.innerHTML = picked.length
-        ? picked.map((idx, pos) => `<button type="button" class="q-order-slot" data-oslot="${pos}"><b>${pos + 1}.</b> ${formatRichText(shuffledOrder[idx])}</button>`).join('')
+        ? picked.map((idx, pos) => `<button type="button" class="q-order-slot" data-oslot="${pos}"><b>${pos + 1}.</b> ${formatRichText(shuffledOrder[idx])}</button>`).join('<span class="q-order-arrow" aria-hidden="true">→</span>')
         : '<span class="hint" style="margin:0">아래 보기를 순서대로 눌러 채워 주세요</span>';
       poolEl.querySelectorAll('.q-order-chip').forEach(ch => {
         const idx = +ch.dataset.oidx;

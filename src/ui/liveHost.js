@@ -400,6 +400,7 @@ export function refreshLiveRaceBoard() {
   if (!el) return;
   if (!liveRoom || !liveRoom.soloRace) {
     el.classList.add('hidden');
+    if (actions.syncBoardHudSpace) actions.syncBoardHudSpace();
     return;
   }
   const rows = [...liveRoom.raceProgress.values()]
@@ -410,6 +411,7 @@ export function refreshLiveRaceBoard() {
     <div class="lrb-chips">${rows.length
       ? rows.map((r, idx) => `<span class="lrb-chip">${['🥇', '🥈', '🥉', '4️⃣', '5️⃣'][idx]} ${esc(r.avatar)} ${esc(r.alias)} <b>${r.score}점</b>${r.bingos ? ` · 🎯${r.bingos}줄` : ''}</span>`).join('')
       : '<span class="hint" style="margin:0">학생들이 각자 기기에서 빙고판을 풀면 실시간 순위가 올라와요!</span>'}</div>`;
+  if (actions.syncBoardHudSpace) actions.syncBoardHudSpace();
 }
 
 function makeSoloRacePayload(S) {

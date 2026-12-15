@@ -131,7 +131,12 @@ function renderLiveStudentScreen() {
     metaEl.innerHTML = `<span>${esc(sl.avatar || '🦊')} ${esc(sl.alias)} · ${t('waiting', '교실 화면의 신호를 기다리는 중...')}</span>${scorePill}`;
     if (scoresEl) scoresEl.classList.add('hidden');
     if (teamBar) teamBar.classList.add('hidden');
-    stageEl.innerHTML = '<div class="hint" style="text-align:center;padding:24px">선생님 화면과 연결되면 이곳에 빙고판과 문제가 나타납니다.</div>';
+    stageEl.innerHTML = `
+      <div class="ls-wait-card">
+        <div class="ls-wait-pulse" aria-hidden="true">📡</div>
+        <b>연결 준비 완료!</b>
+        <p>선생님 화면에서 게임이나 문제를 열면<br>이곳에 빙고판과 문제가 바로 나타납니다.</p>
+      </div>`;
     return;
   }
   metaEl.innerHTML = `<span>${esc(sl.avatar || '🦊')} ${esc(sl.alias)}</span><span>· ${rs.round}R · ${esc(rs.turnEmoji)} ${esc(rs.turnName)} 차례</span>${scorePill}`;
@@ -222,7 +227,7 @@ function renderLiveStudentScreen() {
         <div class="q-order-wrap">
           <div class="q-order-slots" id="ls-order-slots">
             ${os.picked.length
-              ? os.picked.map((k, pos) => `<button type="button" class="q-order-slot" data-loslot="${pos}" ${qRes ? 'disabled' : ''}><b>${pos + 1}.</b> ${formatRichText(os.items[k])}</button>`).join('')
+              ? os.picked.map((k, pos) => `<button type="button" class="q-order-slot" data-loslot="${pos}" ${qRes ? 'disabled' : ''}><b>${pos + 1}.</b> ${formatRichText(os.items[k])}</button>`).join('<span class="q-order-arrow" aria-hidden="true">→</span>')
               : '<span class="hint" style="margin:0">아래 보기를 순서대로 눌러 채워 주세요</span>'}
           </div>
           <div class="q-order-pool">
@@ -285,14 +290,14 @@ function renderLiveStudentScreen() {
           <div class="q-match-col">
             ${ms.lefts.map((txt, li) => {
               const pIdx = ms.paired[li];
-              const cls = 'q-match-btn' + (ms.selLeft === li ? ' sel' : '') + (pIdx != null ? ' paired' : '');
+              const cls = 'q-match-btn' + (ms.selLeft === li ? ' sel' : '') + (pIdx != null ? ` paired pair-${li % 4}` : '');
               return `<button type="button" class="${cls}" data-lml="${li}" ${qRes ? 'disabled' : ''}><b>${li + 1}</b> ${formatRichText(txt)}</button>`;
             }).join('')}
           </div>
           <div class="q-match-col">
             ${ms.rights.map((txt, ri) => {
               const own = rightOwner(ri);
-              const cls = 'q-match-btn' + (own != null ? ' paired' : '');
+              const cls = 'q-match-btn' + (own != null ? ` paired pair-${(+own) % 4}` : '');
               return `<button type="button" class="${cls}" data-lmr="${ri}" ${qRes ? 'disabled' : ''}>${own != null ? `<b>${+own + 1}</b> ` : ''}${formatRichText(txt)}</button>`;
             }).join('')}
           </div>
@@ -462,7 +467,7 @@ function renderLiveStudentScreen() {
           <div class="q-order-wrap">
             <div class="q-order-slots">
               ${ros.picked.length
-                ? ros.picked.map((k, pos) => `<button type="button" class="q-order-slot" data-roslot="${pos}"><b>${pos + 1}.</b> ${formatRichText(ros.items[k])}</button>`).join('')
+                ? ros.picked.map((k, pos) => `<button type="button" class="q-order-slot" data-roslot="${pos}"><b>${pos + 1}.</b> ${formatRichText(ros.items[k])}</button>`).join('<span class="q-order-arrow" aria-hidden="true">→</span>')
                 : '<span class="hint" style="margin:0">아래 보기를 순서대로 눌러 주세요</span>'}
             </div>
             <div class="q-order-pool">
@@ -481,8 +486,8 @@ function renderLiveStudentScreen() {
         const rOwner = ri => Object.entries(rms.paired).find(([, rv]) => rv === ri)?.[0];
         raceBodyHtml = `
           <div class="q-match-grid">
-            <div class="q-match-col">${rms.lefts.map((txt, li) => `<button type="button" class="q-match-btn${rms.selLeft === li ? ' sel' : ''}${rms.paired[li] != null ? ' paired' : ''}" data-rml="${li}"><b>${li + 1}</b> ${formatRichText(txt)}</button>`).join('')}</div>
-            <div class="q-match-col">${rms.rights.map((txt, ri) => { const own = rOwner(ri); return `<button type="button" class="q-match-btn${own != null ? ' paired' : ''}" data-rmr="${ri}">${own != null ? `<b>${+own + 1}</b> ` : ''}${formatRichText(txt)}</button>`; }).join('')}</div>
+            <div class="q-match-col">${rms.lefts.map((txt, li) => `<button type="button" class="q-match-btn${rms.selLeft === li ? ' sel' : ''}${rms.paired[li] != null ? ` paired pair-${li % 4}` : ''}" data-rml="${li}"><b>${li + 1}</b> ${formatRichText(txt)}</button>`).join('')}</div>
+            <div class="q-match-col">${rms.rights.map((txt, ri) => { const own = rOwner(ri); return `<button type="button" class="q-match-btn${own != null ? ` paired pair-${(+own) % 4}` : ''}" data-rmr="${ri}">${own != null ? `<b>${+own + 1}</b> ` : ''}${formatRichText(txt)}</button>`; }).join('')}</div>
           </div>
           <div class="m-actions" style="margin-top:8px">
             <button type="button" class="pbtn sm white" id="ls-rmat-reset">↩ 다시 연결</button>

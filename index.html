@@ -40,19 +40,22 @@
     <button class="pbtn blue big hidden" id="btn-continue"></button>
     <button class="pbtn pink big hidden" id="btn-weak-bank"></button>
     <button class="pbtn blue hidden" id="btn-live-resume"></button>
-    <div class="title-sub-row">
-      <button class="pbtn white" id="btn-code-join">🔑 선생님 코드</button>
-      <button class="pbtn blue" id="btn-live-join">📡 실시간 방</button>
-    </div>
-    <div class="title-sub-row">
-      <button class="pbtn white" id="btn-editor">📝 문제 만들기</button>
-      <button class="pbtn white" id="btn-library">🏛️ 공개 창고</button>
-    </div>
-    <div class="title-util-row" aria-label="부가 메뉴">
-      <button class="pbtn white util-pill" id="btn-hof">🏆 명예의 전당</button>
-      <button class="pbtn white util-pill" id="btn-report">📈 내 공부 기록</button>
-      <button class="pbtn white util-pill" id="btn-howto">❓ 게임 방법</button>
-      <button class="pbtn white util-pill" id="btn-keys">⌨️ 단축키</button>
+    <div class="title-dock" aria-label="참여 및 교실 도구">
+      <div class="title-dock-lbl">📡 참여 · 만들기 · 교실 도구</div>
+      <div class="title-sub-row">
+        <button class="pbtn white" id="btn-code-join">🔑 선생님 코드</button>
+        <button class="pbtn blue" id="btn-live-join">📡 실시간 방</button>
+      </div>
+      <div class="title-sub-row">
+        <button class="pbtn white" id="btn-editor">📝 문제 만들기</button>
+        <button class="pbtn white" id="btn-library">🏛️ 공개 창고</button>
+      </div>
+      <div class="title-util-row" aria-label="부가 메뉴">
+        <button class="pbtn white util-pill" id="btn-hof">🏆 명예의 전당</button>
+        <button class="pbtn white util-pill" id="btn-report">📈 내 공부 기록</button>
+        <button class="pbtn white util-pill" id="btn-howto">❓ 게임 방법</button>
+        <button class="pbtn white util-pill" id="btn-keys">⌨️ 단축키</button>
+      </div>
     </div>
   </div>
   <p class="ys-credit">© 2026 엽쌤. All rights reserved. · <a href="https://gmlduqzhd123-lab.github.io/YScode/">엽쌤의 다른 앱 보기 →</a></p>
@@ -108,6 +111,7 @@
         </div>
         <div class="set-grade-chips" id="set-grade-filters" role="group" aria-label="학년군 필터"></div>
         <div class="set-filter-chips" id="set-filters" role="group" aria-label="교과 필터"></div>
+        <div class="set-filter-status" id="set-filter-status"></div>
       </div>
       <div class="set-cards" id="set-cards"></div>
       <select id="set-select" class="sr-only-select" aria-label="선택된 문제 세트"></select>
@@ -358,6 +362,7 @@
           <button type="button" data-more="sfx">♪ 효과음</button>
           <button type="button" data-more="vol">🔉 음량</button>
           <button type="button" data-more="log">📜 기록</button>
+          <button type="button" data-more="bigscreen">🖥️ 전자칠판 대형 모드</button>
           <button type="button" data-more="fs">⛶ 전체화면</button>
           <button type="button" data-more="keys">⌨️ 단축키 안내</button>
           <button type="button" data-more="help">❓ 게임 방법</button>

@@ -248,6 +248,23 @@ export function renderTop() {
   if (mFs) mFs.textContent = fsOn ? '⛶ 전체화면 끄기' : '⛶ 전체화면';
 }
 
+export function syncBoardHudSpace() {
+  const stage = $('#board-stage');
+  if (!stage) return;
+  const vis = id => {
+    const el = $(id);
+    return !!(el && !el.classList.contains('hidden'));
+  };
+  let extra = 0;
+  if (vis('#boss-hp-bar')) extra += 68;
+  if (vis('#live-race-board')) extra += 58;
+  if (vis('#solo-guide-card')) extra += 46;
+  if (vis('#solo-mission-bar')) extra += 34;
+  stage.style.setProperty('--board-vh-offset', `${178 + extra}px`);
+  stage.style.setProperty('--board-mob-offset', `${198 + extra}px`);
+  requestAnimationFrame(renderBingoLines);
+}
+
 export function renderBanner() {
   const S = app.S;
   if (!S) return;
@@ -303,7 +320,7 @@ export function renderBanner() {
         <button type="button" class="pbtn sm white" id="sg-dismiss">알겠어요 ✕</button>`;
       guideEl.classList.remove('hidden');
       const dis = $('#sg-dismiss');
-      if (dis) dis.onclick = () => { store('bq_solo_guided', true); guideEl.classList.add('hidden'); sfx('click'); };
+      if (dis) dis.onclick = () => { store('bq_solo_guided', true); guideEl.classList.add('hidden'); syncBoardHudSpace(); sfx('click'); };
     } else {
       guideEl.classList.add('hidden');
     }
@@ -312,6 +329,7 @@ export function renderBanner() {
   if (legendEl) {
     legendEl.innerHTML = `<span>🔥 빙고 1칸 전</span><span>⭐ 황금 칸(2배)</span><span>🏳️ 1칸 +${S.settings.tilePts}점</span><span>🎯 빙고 +${S.settings.bingoPts}점</span>`;
   }
+  syncBoardHudSpace();
   if (S.over) {
     b.innerHTML = '<span>🏁 게임이 끝났어요!</span><button type="button" class="pbtn sm gold" id="go-result">🏆 결과 다시 보기</button>';
     return;
@@ -532,6 +550,7 @@ export function initBoard() {
   actions.renderBoard = renderBoard;
   actions.renderTop = renderTop;
   actions.renderBanner = renderBanner;
+  actions.syncBoardHudSpace = syncBoardHudSpace;
   actions.renderBingoLines = renderBingoLines;
   actions.closeMoreMenu = closeMoreMenu;
   actions.toggleFullscreen = toggleFullscreen;
