@@ -17,6 +17,7 @@
 <link rel="icon" href="./icons/favicon-32.png">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="빙고 퀴즈">
+<link rel="preconnect" href="https://fastly.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="./styles/main.css">
 <script src="./ys-install.js" defer></script>
 <script src="./ys-qr.js" defer></script>
@@ -30,35 +31,57 @@
 
 <!-- ===== 타이틀 ===== -->
 <section id="screen-title" class="screen active">
-  <div class="ys-top"><button type="button" class="ys-chip" id="btn-lang" aria-label="언어 전환">🌐 EN</button><button type="button" class="ys-chip" data-ys-install>📲 <span class="ys-wide">앱&nbsp;</span>설치</button><button type="button" class="ys-chip" data-qr aria-label="QR 코드로 접속">📱 QR</button></div>
-  <div class="title-blocks" id="title-blocks"></div>
-  <div class="logo">빙고 <span class="l2">땅따먹기</span><br>퀴즈</div>
-  <div class="subtitle">혼자서 PC와 대결하거나 팀별로 빙고판을 차지하세요!</div>
-  <div class="title-btns">
-    <button class="pbtn gold big" id="btn-new">👥 팀 대결 (교실용)</button>
-    <button class="pbtn ok big" id="btn-solo">🤖 혼자 하기 (컴퓨터와 대결)</button>
-    <button class="pbtn blue big hidden" id="btn-continue"></button>
-    <button class="pbtn pink big hidden" id="btn-weak-bank"></button>
-    <button class="pbtn blue hidden" id="btn-live-resume"></button>
-    <div class="title-dock" aria-label="참여 및 교실 도구">
-      <div class="title-dock-lbl">📡 참여 · 만들기 · 교실 도구</div>
-      <div class="title-sub-row">
-        <button class="pbtn white" id="btn-code-join">🔑 선생님 코드</button>
-        <button class="pbtn blue" id="btn-live-join">📡 실시간 방</button>
+  <div class="title-cloud-deco" aria-hidden="true"></div>
+  <div class="title-shell">
+    <div class="title-topbar">
+      <span class="title-curr-pill" id="title-curr-pill">✨ 2022 교육과정<span class="ys-wide"> · 15종 세트</span></span>
+      <div class="ys-top"><button type="button" class="ys-chip" id="btn-lang" aria-label="언어 전환">🌐 EN</button><button type="button" class="ys-chip" data-ys-install>📲 <span class="ys-wide">앱&nbsp;</span>설치</button><button type="button" class="ys-chip" data-qr aria-label="QR 코드로 접속">📱 QR</button></div>
+    </div>
+    <div class="title-blocks" id="title-blocks" aria-label="귀여운 빙고 캐릭터 블록"></div>
+    <h1 class="logo" id="title-logo" aria-label="빙고 땅따먹기 퀴즈">
+      <span class="logo-line">
+        <span class="logo-word lw-1"><span class="lc" style="--i:0">빙</span><span class="lc" style="--i:1">고</span></span>
+        <span class="logo-word lw-2"><span class="lc" style="--i:2">땅</span><span class="lc" style="--i:3">따</span><span class="lc" style="--i:4">먹</span><span class="lc" style="--i:5">기</span></span>
+      </span>
+      <span class="logo-line">
+        <span class="logo-word lw-3"><span class="lc" style="--i:6">퀴</span><span class="lc" style="--i:7">즈</span></span>
+      </span>
+    </h1>
+    <div class="subtitle" id="title-subtitle">문제를 맞히고 우리 땅을 넓혀 한 줄 빙고를 완성해요!</div>
+    <div class="title-btns">
+      <div class="title-play-grid">
+        <button type="button" class="pbtn gold tplay-card" id="btn-new">
+          <span class="tplay-ico" aria-hidden="true">👥</span>
+          <span class="tplay-ttl">팀 대결</span>
+          <span class="tplay-sub">교실 모둠 · 보스전</span>
+        </button>
+        <button type="button" class="pbtn ok tplay-card" id="btn-solo">
+          <span class="tplay-ico" aria-hidden="true">🤖</span>
+          <span class="tplay-ttl">혼자 하기</span>
+          <span class="tplay-sub">로봇과 1:1 복습</span>
+        </button>
       </div>
-      <div class="title-sub-row">
-        <button class="pbtn white" id="btn-editor">📝 문제 만들기</button>
-        <button class="pbtn white" id="btn-library">🏛️ 공개 창고</button>
+      <button type="button" class="pbtn blue big hidden" id="btn-continue"></button>
+      <button type="button" class="pbtn pink big hidden" id="btn-weak-bank"></button>
+      <button type="button" class="pbtn blue hidden" id="btn-live-resume"></button>
+      <div class="title-quick-grid" aria-label="참여 및 문제 도구">
+        <button type="button" class="tquick-tile" id="btn-code-join"><span class="tquick-ico" aria-hidden="true">🔑</span><span class="tquick-lbl">선생님 코드</span></button>
+        <button type="button" class="tquick-tile blue" id="btn-live-join"><span class="tquick-ico" aria-hidden="true">📡</span><span class="tquick-lbl">실시간 방</span></button>
+        <button type="button" class="tquick-tile" id="btn-editor"><span class="tquick-ico" aria-hidden="true">📝</span><span class="tquick-lbl">문제 만들기</span></button>
+        <button type="button" class="tquick-tile" id="btn-library"><span class="tquick-ico" aria-hidden="true">🏛️</span><span class="tquick-lbl">공개 창고</span></button>
       </div>
-      <div class="title-util-row" aria-label="부가 메뉴">
-        <button class="pbtn white util-pill" id="btn-hof">🏆 명예의 전당</button>
-        <button class="pbtn white util-pill" id="btn-report">📈 내 공부 기록</button>
-        <button class="pbtn white util-pill" id="btn-howto">❓ 게임 방법</button>
-        <button class="pbtn white util-pill" id="btn-keys">⌨️ 단축키</button>
+      <div class="title-util-bar" aria-label="부가 메뉴">
+        <button type="button" class="tutil-link" id="btn-hof">🏆 명예의 전당</button>
+        <span class="tutil-dot" aria-hidden="true">·</span>
+        <button type="button" class="tutil-link" id="btn-report">📈 공부 기록</button>
+        <span class="tutil-dot" aria-hidden="true">·</span>
+        <button type="button" class="tutil-link" id="btn-howto">❓ 게임 방법</button>
+        <span class="tutil-dot" aria-hidden="true">·</span>
+        <button type="button" class="tutil-link" id="btn-keys">⌨️ 단축키</button>
       </div>
     </div>
+    <p class="ys-credit">© 2026 엽쌤. All rights reserved. · <a href="https://gmlduqzhd123-lab.github.io/YScode/">엽쌤의 다른 앱 보기 →</a></p>
   </div>
-  <p class="ys-credit">© 2026 엽쌤. All rights reserved. · <a href="https://gmlduqzhd123-lab.github.io/YScode/">엽쌤의 다른 앱 보기 →</a></p>
 </section>
 
 <!-- ===== 게임 설정 ===== -->

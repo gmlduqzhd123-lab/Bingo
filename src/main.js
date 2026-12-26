@@ -79,7 +79,61 @@ function refreshTitle() {
 }
 actions.refreshTitle = refreshTitle;
 
-$('#title-blocks').innerHTML = '<div class="tile closed"></div>' + TEAM_PRESETS.slice(0, 4).map((t, k) => `<div class="tile owned pat${k}" style="--f:${t.color};--s:${t.dark}"><span class="temo">${t.emoji}</span></div>`).join('');
+const TITLE_MASCOTS = [
+  { cls: 'c1', emo: '🦊', rot: '-5deg', lift: '0px', d: '0s', pool: ['🦊', '🐰', '🐥', '🐱'] },
+  { cls: 'c2', emo: '🐳', rot: '3deg', lift: '-5px', d: '.16s', pool: ['🐳', '🐧', '🐬', '🐙'] },
+  { cls: 'c3', emo: 'B!', rot: '0deg', lift: '-9px', d: '.32s', isBadge: true },
+  { cls: 'c4', emo: '🐸', rot: '-3deg', lift: '-5px', d: '.48s', pool: ['🐸', '🐼', '🐨', '🦖'] },
+  { cls: 'c5', emo: '🦄', rot: '5deg', lift: '0px', d: '.64s', pool: ['🦄', '🦁', '🐯', '🐻'] }
+];
+const titleBlocksEl = $('#title-blocks');
+if (titleBlocksEl) {
+  titleBlocksEl.innerHTML = TITLE_MASCOTS.map((m, idx) =>
+    `<button type="button" class="tblock ${m.cls}${m.isBadge ? ' is-badge' : ''}" data-tb="${idx}" style="--rot:${m.rot};--lift:${m.lift};--d:${m.d}" aria-label="${m.isBadge ? '빙고 블록 톡톡 튀기기' : '귀여운 캐릭터 블록 바꾸기'}"><span class="tblock-emo">${m.emo}</span></button>`
+  ).join('');
+  const triggerBoing = el => {
+    if (!el) return;
+    el.classList.remove('boing');
+    void el.offsetWidth;
+    el.classList.add('boing');
+  };
+  titleBlocksEl.addEventListener('click', e => {
+    const btn = e.target.closest('.tblock');
+    if (!btn) return;
+    const idx = +btn.dataset.tb;
+    const cfg = TITLE_MASCOTS[idx];
+    ac();
+    if (cfg && cfg.pool) {
+      cfg.cur = ((cfg.cur || 0) + 1) % cfg.pool.length;
+      const span = btn.querySelector('.tblock-emo');
+      if (span) span.textContent = cfg.pool[cfg.cur];
+      sfx('click');
+    } else {
+      sfx('coin');
+      $$('#title-logo .lc').forEach((ch, k) => setTimeout(() => triggerBoing(ch), k * 45));
+    }
+    triggerBoing(btn);
+  });
+}
+const titleLogoEl = $('#title-logo');
+if (titleLogoEl) {
+  titleLogoEl.addEventListener('click', e => {
+    const ch = e.target.closest('.lc');
+    ac();
+    sfx('click');
+    if (ch) {
+      ch.classList.remove('boing');
+      void ch.offsetWidth;
+      ch.classList.add('boing');
+    } else {
+      $$('#title-logo .lc').forEach((el, k) => setTimeout(() => {
+        el.classList.remove('boing');
+        void el.offsetWidth;
+        el.classList.add('boing');
+      }, k * 40));
+    }
+  });
+}
 $('#btn-new').onclick = () => { sfx('click'); ac(); app.setup.settings.playMode = 'team'; saveSetup(); setAdvOpen(false); renderSetup(); show('setup'); };
 $('#btn-solo').onclick = () => {
   sfx('click');
