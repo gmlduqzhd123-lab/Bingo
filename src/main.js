@@ -96,6 +96,8 @@ if (titleBlocksEl) {
     el.classList.remove('boing');
     void el.offsetWidth;
     el.classList.add('boing');
+    clearTimeout(el._boingT);
+    el._boingT = setTimeout(() => el.classList.remove('boing'), 620);
   };
   titleBlocksEl.addEventListener('click', e => {
     const btn = e.target.closest('.tblock');
@@ -117,21 +119,20 @@ if (titleBlocksEl) {
 }
 const titleLogoEl = $('#title-logo');
 if (titleLogoEl) {
+  const boingChar = el => {
+    if (!el) return;
+    el.classList.remove('boing');
+    void el.offsetWidth;
+    el.classList.add('boing');
+    clearTimeout(el._boingT);
+    el._boingT = setTimeout(() => el.classList.remove('boing'), 560);
+  };
   titleLogoEl.addEventListener('click', e => {
     const ch = e.target.closest('.lc');
     ac();
     sfx('click');
-    if (ch) {
-      ch.classList.remove('boing');
-      void ch.offsetWidth;
-      ch.classList.add('boing');
-    } else {
-      $$('#title-logo .lc').forEach((el, k) => setTimeout(() => {
-        el.classList.remove('boing');
-        void el.offsetWidth;
-        el.classList.add('boing');
-      }, k * 40));
-    }
+    if (ch) boingChar(ch);
+    else $$('#title-logo .lc').forEach((el, k) => setTimeout(() => boingChar(el), k * 40));
   });
 }
 $('#btn-new').onclick = () => { sfx('click'); ac(); app.setup.settings.playMode = 'team'; saveSetup(); setAdvOpen(false); renderSetup(); show('setup'); };

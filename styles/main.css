@@ -229,13 +229,15 @@ body[data-theme="space"] .title-curr-pill,
 body[data-theme="chalkboard"] .title-curr-pill{background:var(--card-bg);border-color:var(--border-soft);color:#fde68a}
 
 /* 통통 튀는 상단 캐릭터 블록 */
-.title-blocks{display:flex;gap:clamp(6px,2vw,12px);justify-content:center;align-items:flex-end;margin-top:4px;min-height:clamp(54px,13vw,78px)}
+.title-blocks{display:flex;gap:clamp(6px,2vw,12px);justify-content:center;align-items:flex-end;margin-top:6px;padding-top:14px;padding-bottom:6px;min-height:clamp(66px,15vw,92px)}
 .tblock{position:relative;width:clamp(46px,11.5vw,64px);height:clamp(46px,11.5vw,64px);border-radius:clamp(13px,3vw,18px);
   border:3px solid #3a2414;box-shadow:0 5px 0 #3a2414;display:inline-flex;align-items:center;justify-content:center;padding:0;
-  font-size:clamp(22px,5.5vw,32px);line-height:1;cursor:pointer;transform-origin:center bottom;
-  animation:toyBounce 2.1s cubic-bezier(.34,1.56,.64,1) var(--d,0s) infinite;transition:filter .12s}
-.tblock:hover{filter:brightness(1.06);animation-play-state:paused;transform:translateY(calc(var(--lift,0px) - 8px)) rotate(0deg) scale(1.12)}
-.tblock:active{transform:translateY(calc(var(--lift,0px) + 2px)) scale(1.14,.86)}
+  font-size:clamp(22px,5.5vw,32px);line-height:1;cursor:pointer;transform-origin:center bottom;will-change:transform;
+  animation:toyBounce 1.55s ease-in-out var(--d,0s) infinite;transition:filter .12s}
+.tblock::after{content:"";position:absolute;left:16%;right:16%;bottom:-11px;height:7px;border-radius:999px;background:rgba(58,36,20,.2);pointer-events:none;
+  animation:toyShadow 1.55s ease-in-out var(--d,0s) infinite}
+.tblock:hover{filter:brightness(1.06)}
+.tblock:active{transform:translateY(calc(var(--lift,0px) + 3px)) scale(1.15,.84)}
 .tblock.c1{background:#ff9c9c}
 .tblock.c2{background:#8cc5ff}
 .tblock.c3{background:#ffd84d;color:#2b1a0c;font-weight:900;font-size:clamp(18px,4.5vw,25px)}
@@ -244,39 +246,52 @@ body[data-theme="chalkboard"] .title-curr-pill{background:var(--card-bg);border-
 .tblock.boing{animation:toyBoing .58s cubic-bezier(.22,1.4,.36,1) both!important}
 @keyframes toyBounce{
   0%,100%{transform:translateY(var(--lift,0px)) rotate(var(--rot,0deg)) scale(1,1)}
-  18%{transform:translateY(calc(var(--lift,0px) + 2px)) rotate(var(--rot,0deg)) scale(1.08,.9)}
-  44%{transform:translateY(calc(var(--lift,0px) - 11px)) rotate(calc(var(--rot,0deg) * -0.5)) scale(.95,1.08)}
-  64%{transform:translateY(calc(var(--lift,0px) + 1px)) rotate(var(--rot,0deg)) scale(1.04,.96)}
-  78%{transform:translateY(calc(var(--lift,0px) - 3px)) rotate(var(--rot,0deg)) scale(.99,1.02)}
+  12%{transform:translateY(calc(var(--lift,0px) + 3px)) rotate(var(--rot,0deg)) scale(1.13,.85)}
+  32%{transform:translateY(calc(var(--lift,0px) - 18px)) rotate(calc(var(--rot,0deg) * -1.1)) scale(.92,1.12)}
+  50%{transform:translateY(calc(var(--lift,0px) + 2px)) rotate(var(--rot,0deg)) scale(1.09,.9)}
+  64%{transform:translateY(calc(var(--lift,0px) - 7px)) rotate(calc(var(--rot,0deg) * -0.4)) scale(.97,1.05)}
+  78%{transform:translateY(calc(var(--lift,0px) + 1px)) rotate(var(--rot,0deg)) scale(1.03,.97)}
+}
+@keyframes toyShadow{
+  0%,100%{transform:scaleX(1);opacity:.26}
+  12%{transform:scaleX(1.16);opacity:.36}
+  32%{transform:scaleX(.58);opacity:.12}
+  50%{transform:scaleX(1.1);opacity:.32}
+  64%{transform:scaleX(.78);opacity:.18}
+  78%{transform:scaleX(1.02);opacity:.26}
 }
 @keyframes toyBoing{
-  0%{transform:translateY(var(--lift,0px)) scale(1.2,.78) rotate(0deg)}
-  35%{transform:translateY(calc(var(--lift,0px) - 22px)) scale(.9,1.16) rotate(-10deg)}
+  0%{transform:translateY(var(--lift,0px)) scale(1.22,.76) rotate(0deg)}
+  35%{transform:translateY(calc(var(--lift,0px) - 24px)) scale(.88,1.18) rotate(-10deg)}
   65%{transform:translateY(calc(var(--lift,0px) + 3px)) scale(1.12,.88) rotate(6deg)}
-  84%{transform:translateY(calc(var(--lift,0px) - 5px)) scale(.97,1.04) rotate(-2deg)}
+  84%{transform:translateY(calc(var(--lift,0px) - 6px)) scale(.97,1.05) rotate(-2deg)}
   100%{transform:translateY(var(--lift,0px)) rotate(var(--rot,0deg)) scale(1,1)}
 }
 
 /* 통통 튀는 반응형 빙고 로고 */
-.logo{margin:0;font-size:clamp(36px,7.8vw,68px);font-weight:900;line-height:1.14;letter-spacing:-0.02em;cursor:pointer;user-select:none;
-  display:flex;flex-direction:column;align-items:center;gap:2px;filter:drop-shadow(0 3px 0 rgba(255,255,255,.92))}
+.logo{margin:0;padding-top:10px;font-size:clamp(36px,7.8vw,68px);font-weight:900;line-height:1.18;letter-spacing:-0.02em;cursor:pointer;user-select:none;
+  display:flex;flex-direction:column;align-items:center;gap:4px;filter:drop-shadow(0 3px 0 rgba(255,255,255,.92))}
 body[data-theme="space"] .logo,
 body[data-theme="chalkboard"] .logo{filter:drop-shadow(0 4px 12px rgba(0,0,0,.45))}
 .logo-line{display:flex;align-items:center;justify-content:center;gap:clamp(8px,2vw,16px);flex-wrap:wrap}
 .logo-word{display:inline-flex;align-items:baseline}
 .logo .lc{display:inline-block;color:#ff9900;-webkit-text-stroke:clamp(5px,1vw,8px) #3a2414;paint-order:stroke fill;
-  text-shadow:0 clamp(4px,.8vw,6px) 0 #3a2414;transform-origin:center bottom;
-  animation:logoHop 2.6s cubic-bezier(.34,1.56,.64,1) calc(var(--i,0) * 0.11s) infinite;transition:transform .12s}
+  text-shadow:0 clamp(4px,.8vw,6px) 0 #3a2414;transform-origin:center bottom;will-change:transform;
+  --tilt:-5deg;
+  animation:logoHop 1.9s ease-in-out calc(var(--i,0) * 0.1s) infinite;transition:filter .12s}
+.logo .lc:nth-child(even){--tilt:5deg}
 .logo .lw-2 .lc{color:#ff4f79}
 .logo .lw-3 .lc{color:#ffd43b}
-.logo .lc:hover{animation-play-state:paused;transform:translateY(-10px) scale(1.12) rotate(-4deg)}
+.logo .lc:hover{filter:brightness(1.08)}
 .logo .lc.boing{animation:charBoing .52s cubic-bezier(.22,1.4,.36,1) both!important}
-#res-headline.logo{cursor:default;color:#ffd43b;-webkit-text-stroke:clamp(4px,.9vw,7px) #3a2414;paint-order:stroke fill;text-shadow:0 5px 0 #3a2414;display:block}
+#res-headline.logo{cursor:default;color:#ffd43b;-webkit-text-stroke:clamp(4px,.9vw,7px) #3a2414;paint-order:stroke fill;text-shadow:0 5px 0 #3a2414;display:block;padding-top:0}
 @keyframes logoHop{
-  0%,58%,100%{transform:translateY(0) scale(1,1)}
-  66%{transform:translateY(2px) scale(1.09,.89)}
-  78%{transform:translateY(-11px) scale(.94,1.1)}
-  89%{transform:translateY(1px) scale(1.04,.96)}
+  0%,72%,100%{transform:translateY(0) rotate(0deg) scale(1,1)}
+  10%{transform:translateY(3px) rotate(0deg) scale(1.12,.86)}
+  28%{transform:translateY(-18px) rotate(var(--tilt,-5deg)) scale(.92,1.13)}
+  44%{transform:translateY(2px) rotate(0deg) scale(1.08,.91)}
+  56%{transform:translateY(-7px) rotate(calc(var(--tilt,-5deg) * -0.4)) scale(.97,1.05)}
+  66%{transform:translateY(1px) rotate(0deg) scale(1.03,.97)}
 }
 @keyframes charBoing{
   0%{transform:scale(1.24,.74)}
@@ -1183,6 +1198,7 @@ body[data-theme="chalkboard"] .fc-a{color:#fde047}
 body.reduce-motion .rk.first .e,
 body.reduce-motion .title-blocks .tile,
 body.reduce-motion .title-blocks .tblock,
+body.reduce-motion .title-blocks .tblock::after,
 body.reduce-motion .logo .lc,
 body.reduce-motion .pod .e,
 body.reduce-motion .tile .tstar,
@@ -1199,7 +1215,8 @@ body.reduce-motion #bg .star,
 body.reduce-motion .q-timer.urgent,
 body.reduce-motion .arena.shake-board{animation:none!important;stroke-dashoffset:0!important}
 @media (prefers-reduced-motion: reduce){
-  .rk.first .e,.title-blocks .tile,.title-blocks .tblock,.logo .lc,.pod .e,.tile .tstar,.tile.bingo,.tile.target,.tile.just-claimed,.tile.just-stolen,.tile.shield-pop,.bingo-line-draw,.turn-banner.pending,#announce.bingo .ann-big,#bg .bubble,#bg .star,.q-timer.urgent,.arena.shake-board{animation:none!important;stroke-dashoffset:0!important}
+  .rk.first .e,.title-blocks .tile,.pod .e,.tile .tstar,.tile.bingo,.tile.target,.tile.just-claimed,.tile.just-stolen,.tile.shield-pop,.bingo-line-draw,.turn-banner.pending,#announce.bingo .ann-big,#bg .bubble,#bg .star,.q-timer.urgent,.arena.shake-board{animation:none!important;stroke-dashoffset:0!important}
+  .title-blocks .tblock,.logo .lc{animation-duration:3.4s}
 }
 
 /* 엽쌤 앱 공통: 📲 앱 설치 · 📱 QR (시작 화면 오른쪽 위) */
