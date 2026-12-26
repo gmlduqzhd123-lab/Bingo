@@ -80,11 +80,11 @@ function refreshTitle() {
 actions.refreshTitle = refreshTitle;
 
 const TITLE_MASCOTS = [
-  { cls: 'c1', emo: '🦊', rot: '-5deg', lift: '0px', d: '0s', pool: ['🦊', '🐰', '🐥', '🐱'] },
-  { cls: 'c2', emo: '🐳', rot: '3deg', lift: '-5px', d: '.16s', pool: ['🐳', '🐧', '🐬', '🐙'] },
-  { cls: 'c3', emo: 'B!', rot: '0deg', lift: '-9px', d: '.32s', isBadge: true },
-  { cls: 'c4', emo: '🐸', rot: '-3deg', lift: '-5px', d: '.48s', pool: ['🐸', '🐼', '🐨', '🦖'] },
-  { cls: 'c5', emo: '🦄', rot: '5deg', lift: '0px', d: '.64s', pool: ['🦄', '🦁', '🐯', '🐻'] }
+  { cls: 'c1', emo: '🦊', rot: '-3deg', lift: '0px', d: '0s', pool: ['🦊', '🐰', '🐥', '🐱'] },
+  { cls: 'c2', emo: '🐳', rot: '2deg', lift: '-3px', d: '.28s', pool: ['🐳', '🐧', '🐬', '🐙'] },
+  { cls: 'c3', emo: 'B!', rot: '0deg', lift: '-6px', d: '.56s', isBadge: true },
+  { cls: 'c4', emo: '🐸', rot: '-2deg', lift: '-3px', d: '.84s', pool: ['🐸', '🐼', '🐨', '🦖'] },
+  { cls: 'c5', emo: '🦄', rot: '3deg', lift: '0px', d: '1.12s', pool: ['🦄', '🦁', '🐯', '🐻'] }
 ];
 const titleBlocksEl = $('#title-blocks');
 if (titleBlocksEl) {
