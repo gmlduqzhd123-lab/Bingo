@@ -374,3 +374,28 @@ export function rebalanceLiveTeams(studentsMap, teamCount) {
   });
   return assignments;
 }
+
+export function syncTeamPalettes(S, presets, cbPalette) {
+  if (!S || !Array.isArray(S.teams)) return;
+  const palList = S.settings?.colorblind ? cbPalette : presets;
+  if (!Array.isArray(palList) || !palList.length) return;
+  S.teams.forEach((t, k) => {
+    const pal = palList[k % palList.length];
+    t.color = pal.color;
+    t.dark = pal.dark;
+    t.light = pal.light;
+  });
+}
+
+export function pruneStaleStudents(studentsMap, now = Date.now(), maxIdleMs = 120000) {
+  const removed = [];
+  if (!studentsMap || typeof studentsMap.entries !== 'function') return removed;
+  for (const [alias, st] of [...studentsMap.entries()]) {
+    const last = Number(st?.lastSeen) || 0;
+    if (last > 0 && now - last >= maxIdleMs) {
+      studentsMap.delete(alias);
+      removed.push(alias);
+    }
+  }
+  return removed;
+}

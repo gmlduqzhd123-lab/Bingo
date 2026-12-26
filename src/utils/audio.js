@@ -137,17 +137,64 @@ export function setBgmStyle(style) {
   }
 }
 
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) {
-    if (AU.timer) { bgmStop(); bgmPausedByHide = true; }
-  } else if (bgmPausedByHide && AU.bgm) {
-    bgmPausedByHide = false;
-    bgmStart();
-  }
-});
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (AU.timer) { bgmStop(); bgmPausedByHide = true; }
+    } else if (bgmPausedByHide && AU.bgm) {
+      bgmPausedByHide = false;
+      bgmStart();
+    }
+  });
+}
+
+let cachedVoices = [];
 
 export function isTtsSupported() {
   return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function';
+}
+
+function refreshVoices() {
+  try {
+    if (isTtsSupported()) {
+      const list = window.speechSynthesis.getVoices();
+      if (Array.isArray(list) && list.length) cachedVoices = list;
+    }
+  } catch {}
+  return cachedVoices;
+}
+
+if (isTtsSupported()) {
+  refreshVoices();
+  try {
+    window.speechSynthesis.addEventListener?.('voiceschanged', refreshVoices);
+  } catch {}
+}
+
+export function pickPreferredVoice(voices, lang = 'ko-KR') {
+  const list = Array.isArray(voices) ? voices : [];
+  if (!list.length) return null;
+  const target = String(lang || 'ko-KR').toLowerCase();
+  const base = target.split('-')[0];
+  const matched = list.filter(v => String(v?.lang || '').toLowerCase().startsWith(base));
+  if (!matched.length) return null;
+  const scoreVoice = v => {
+    const name = String(v?.name || '');
+    const vLang = String(v?.lang || '').toLowerCase();
+    let s = 0;
+    if (vLang === target) s += 20;
+    if (/natural|neural|online/i.test(name)) s += 50;
+    if (base === 'ko') {
+      if (/sunhi|injoon|google\s*한국|yuna|sora|heami/i.test(name)) s += 35;
+    } else if (base === 'en') {
+      if (/aria|jenny|guy|google\s*us\s*english|samantha|karen/i.test(name)) s += 35;
+    }
+    if (/google/i.test(name)) s += 20;
+    if (/microsoft/i.test(name)) s += 10;
+    if (v?.default) s += 4;
+    return s;
+  };
+  return matched.slice().sort((a, b) => scoreVoice(b) - scoreVoice(a))[0] || null;
 }
 
 export function stopSpeak() {
@@ -162,6 +209,8 @@ export function speakText(text, lang = 'ko-KR', rate = 1) {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(String(text));
     u.lang = lang;
+    const voice = pickPreferredVoice(refreshVoices(), lang);
+    if (voice) u.voice = voice;
     const baseRate = lang.startsWith('en') ? 0.92 : 1.0;
     u.rate = Math.max(0.6, Math.min(1.4, baseRate * (Number(rate) || 1)));
     window.speechSynthesis.speak(u);

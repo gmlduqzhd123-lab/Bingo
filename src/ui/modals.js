@@ -1051,7 +1051,9 @@ export function openLessonGuideModal(initialTab = 'presets') {
             name: curSet.name,
             rawText: curSet.text,
             count: qs.length,
-            editingId: curSet.builtin ? null : curSet.id
+            editingId: curSet.builtin ? null : curSet.id,
+            subject: curSet.subject || '',
+            grade: curSet.grade || ''
           });
         }
       } else if (act === 'analytics') {

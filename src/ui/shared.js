@@ -438,8 +438,25 @@ export function openModal(html, size = '', type = 'generic', onClose = null) {
   const b = $('#modal-box');
   b.className = size;
   const dismissible = type === 'info' || type === 'settings' || type === 'manage';
-  b.innerHTML = (dismissible ? '<button type="button" class="modal-x-btn" id="modal-x-close" aria-label="창 닫기" title="닫기 (Esc)">✕</button>' : '') + html;
-  if (dismissible && $('#modal-x-close')) $('#modal-x-close').onclick = closeModal;
+  b.innerHTML = html;
+  if (dismissible) {
+    const xBtn = document.createElement('button');
+    xBtn.type = 'button';
+    xBtn.id = 'modal-x-close';
+    xBtn.setAttribute('aria-label', '창 닫기');
+    xBtn.title = '닫기 (Esc)';
+    xBtn.textContent = '✕';
+    const head = b.firstElementChild?.classList.contains('q-head') ? b.firstElementChild : null;
+    if (head) {
+      xBtn.className = 'modal-x-btn in-qhead';
+      const rightSlot = head.querySelector('.q-head-r');
+      (rightSlot || head).appendChild(xBtn);
+    } else {
+      xBtn.className = 'modal-x-btn';
+      b.prepend(xBtn);
+    }
+    xBtn.onclick = closeModal;
+  }
   $('#modal').classList.add('show');
   hydrateImages(b);
   b.scrollTop = 0;

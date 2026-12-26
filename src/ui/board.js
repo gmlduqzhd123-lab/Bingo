@@ -1,5 +1,5 @@
-import { AI_CONF, COLORBLIND_PALETTE } from '../data/sets.js';
-import { getLines, neighbors, boardN, lineOwners, tileCount, bingoCount, score, computeStanding, validTargets, computeReachMap, isCoopBossMode } from '../core/engine.js';
+import { AI_CONF, TEAM_PRESETS, COLORBLIND_PALETTE } from '../data/sets.js';
+import { getLines, neighbors, boardN, lineOwners, tileCount, bingoCount, score, computeStanding, validTargets, computeReachMap, isCoopBossMode, syncTeamPalettes } from '../core/engine.js';
 import { load, store, loadProfileCosmetic } from '../utils/storage.js';
 import { AU, volLabel, sfx, setBgmStyle } from '../utils/audio.js';
 import {
@@ -82,7 +82,7 @@ export function renderBingoLines() {
     const y1 = boardEl.offsetTop + e1.offsetTop + e1.offsetHeight / 2;
     const x2 = boardEl.offsetLeft + e2.offsetLeft + e2.offsetWidth / 2;
     const y2 = boardEl.offsetTop + e2.offsetTop + e2.offsetHeight / 2;
-    const col = S.teams[o].color;
+    const col = teamPal(S, o).color;
     const cls = isNew ? ' class="bingo-line-draw"' : '';
     out.push(`<line${cls} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(255,255,255,.85)" stroke-width="11" stroke-linecap="round"/>`);
     out.push(`<line${cls} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="6" stroke-linecap="round"/>`);
@@ -449,9 +449,11 @@ export function openQuickSettings() {
     applyMotion(st.reduceMotion);
     applyBigScreen(st.bigScreen);
     applyColorblind(st.colorblind);
+    syncTeamPalettes(S, TEAM_PRESETS, COLORBLIND_PALETTE);
     applyLang(st.lang);
     setBgmStyle(st.bgmStyle);
     render();
+    if (app.liveRoom && actions.broadcastLiveState) actions.broadcastLiveState();
   };
   ['#qs-theme', '#qs-bgm', '#qs-timer', '#qs-ttsauto', '#qs-ttsrate', '#qs-listen', '#qs-bigscreen', '#qs-cb', '#qs-lang', '#qs-autonext', '#qs-reach', '#qs-combo', '#qs-steal', '#qs-hint50', '#qs-motion', '#qs-aifast'].forEach(sel => {
     const el = $(sel);
@@ -466,7 +468,7 @@ export function openTeamManage(k) {
   const t = S.teams[k];
   const canTurn = !S.over && !S.pending && k !== S.turn;
   const box = openModal(`
-    <div class="q-head" style="--c:${t.color}"><span>${t.emoji} ${esc(t.name)} 관리</span><span class="q-no" id="tm-score">${score(S, k)}점</span></div>
+    <div class="q-head" style="--c:${t.color}"><span>${t.emoji} ${esc(t.name)} 관리</span><div class="q-head-r"><span class="q-no" id="tm-score">${score(S, k)}점</span></div></div>
     <div class="tm-grid">
       <div class="tm-row">
         <h4>💰 점수 직접 조정 <small style="color:var(--muted)">(현재 보너스: <span id="tm-bonus">${t.bonus >= 0 ? '+' : ''}${t.bonus}</span>)</small></h4>

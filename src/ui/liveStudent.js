@@ -24,12 +24,30 @@ function getLiveClientUid() {
 }
 
 let studentTimerId = null;
+let studentPingId = null;
 
 function clearStudentTimer() {
   if (studentTimerId) {
     clearInterval(studentTimerId);
     studentTimerId = null;
   }
+}
+
+function clearStudentPing() {
+  if (studentPingId) {
+    clearInterval(studentPingId);
+    studentPingId = null;
+  }
+}
+
+function startStudentPing(sl) {
+  clearStudentPing();
+  studentPingId = setInterval(() => {
+    if (!app.studentLive || app.studentLive !== sl) { clearStudentPing(); return; }
+    if (sl.status === 'connected') {
+      sl.ch.send('student_ping', { alias: sl.alias, uid: sl.uid, avatar: sl.avatar, teamIdx: sl.teamIdx });
+    }
+  }, 30000);
 }
 
 function makeRandomNick() {
@@ -635,10 +653,11 @@ function renderLiveStudentScreen() {
 
 function leaveStudentLiveRoom(keepRecent = false) {
   clearStudentTimer();
+  clearStudentPing();
   stopSpeak();
   if (!keepRecent) clearRecentLiveRoom();
   if (app.studentLive) {
-    try { app.studentLive.ch.send('student_leave', { alias: app.studentLive.alias }); } catch {}
+    try { app.studentLive.ch.send('student_leave', { alias: app.studentLive.alias, uid: app.studentLive.uid }); } catch {}
     app.studentLive.ch.close();
     app.studentLive = null;
   }
@@ -648,6 +667,7 @@ function leaveStudentLiveRoom(keepRecent = false) {
 
 export function joinStudentLiveRoom(code, alias, avatar = '🦊', presetTeamIdx = -1, savedStats = null) {
   clearStudentTimer();
+  clearStudentPing();
   stopSpeak();
   if (app.studentLive) app.studentLive.ch.close();
   const cleanAlias = (alias || '학생').trim().slice(0, 12) || '학생';
@@ -687,6 +707,9 @@ export function joinStudentLiveRoom(code, alias, avatar = '🦊', presetTeamIdx 
       if (st === 'connected') {
         sl.ch.send('student_join', { alias: sl.alias, uid: sl.uid, avatar: sl.avatar, teamIdx: sl.teamIdx });
         sl.ch.send('sync_req', { alias: sl.alias, uid: sl.uid });
+        startStudentPing(sl);
+      } else {
+        clearStudentPing();
       }
     },
     onMessage(ev, pl) {
@@ -882,6 +905,18 @@ export function openLiveJoinModal(prefillCode = '') {
 
 export function initLiveStudent() {
   $('#ls-exit').onclick = () => leaveStudentLiveRoom(false);
+  window.addEventListener('pagehide', () => {
+    const sl = app.studentLive;
+    if (sl && sl.ch) {
+      try { sl.ch.send('student_leave', { alias: sl.alias, uid: sl.uid }); } catch {}
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    const sl = app.studentLive;
+    if (!document.hidden && sl && sl.ch && sl.status === 'connected') {
+      sl.ch.send('student_ping', { alias: sl.alias, uid: sl.uid, avatar: sl.avatar, teamIdx: sl.teamIdx });
+    }
+  });
   if ($('#ls-react-bar')) {
     $('#ls-react-bar').addEventListener('click', e => {
       const b = e.target.closest('[data-react]');

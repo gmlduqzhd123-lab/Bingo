@@ -23,6 +23,8 @@ import {
   addLog
 } from './shared.js';
 
+const aiActorLabel = team => (team && team.isBoss ? `${team.emoji} ${team.name}` : '🤖 PC');
+
 const AI_PERSONAS = {
   easy: {
     badge: '🌱 새싹봇',
@@ -81,15 +83,19 @@ async function runAIQuestion(i, sid) {
   if (!isAISessionAlive(sid)) { if (actions.renderBoard) actions.renderBoard(); return; }
   const tile = S.tiles[i];
   const team = S.teams[S.turn];
+  const actor = aiActorLabel(team);
   if (!tile.q) {
-    await announce('🍀 행운 칸!', '🤖 PC가 문제 없이 이 칸을 차지해요', 'gold', S.settings.aiFast || isReducedMotion() ? 450 : 1100);
+    await announce('🍀 행운 칸!', `${actor}가 문제 없이 이 칸을 차지해요`, 'gold', S.settings.aiFast || isReducedMotion() ? 450 : 1100);
     if (!isAISessionAlive(sid)) return;
     await actions.resolveCorrect(i, true);
     return;
   }
   const q = tile.q;
-  const isOX = isOXQuestion(q);
-  const opts = isOX ? ['O', 'X'] : (q.opts ? shuffle([...q.opts]) : null);
+  const isOrder = Array.isArray(q.orderItems) && q.orderItems.length >= 2;
+  const isMatch = !isOrder && Array.isArray(q.matchPairs) && q.matchPairs.length >= 2;
+  const isListening = !!(S.settings.listeningMode || q.listen);
+  const isOX = !isOrder && !isMatch && isOXQuestion(q);
+  const opts = isOX ? ['O', 'X'] : (!isOrder && !isMatch && q.opts ? shuffle([...q.opts]) : null);
   const longCls = q.q.length > 65 ? ' long' : '';
   const lvlKey = team.aiLevel || 'normal';
   const persona = team.isBoss
@@ -100,12 +106,18 @@ async function runAIQuestion(i, sid) {
         wrong: ['크헉! 정답을 놓치다니…!', '으아악! 지금이 우리 반 공격 찬스다!', '잠시 방심했을 뿐이다…!']
       }
     : (AI_PERSONAS[lvlKey] || AI_PERSONAS.normal);
+  const specialPreviewHtml = [
+    isListening ? '<div class="ai-spec-box"><span class="ai-spec-pill listen">🎧 듣기 평가 문제</span></div>' : '',
+    isOrder ? `<div class="ai-spec-box"><span class="ai-spec-pill">🔢 순서 배열</span>${shuffle([...q.orderItems]).map(it => `<span class="ai-spec-pill">${formatRichText(it)}</span>`).join('<span class="ai-spec-arrow">·</span>')}</div>` : '',
+    isMatch ? `<div class="ai-spec-box"><span class="ai-spec-pill">🔗 짝짓기</span>${q.matchPairs.map(p => `<span class="ai-spec-pill">${formatRichText(p.l)} ↔ ?</span>`).join('')}</div>` : ''
+  ].join('');
   const box = openModal(`
     <div class="q-head" style="--c:${team.color}">
       <span>${persona.badge} 도전! (${(AI_CONF[lvlKey] || AI_CONF.normal).label})</span>
       <div class="q-head-r"><span class="q-no">${i + 1}번 문제${tile.fails ? ` · ${tile.fails}번 틀린 문제` : ''}</span></div>
     </div>
     <div class="q-text${longCls}">${formatRichText(q.q)}</div>
+    ${specialPreviewHtml}
     ${opts ? `<div class="q-opts">${opts.map((o, k) => `<button class="q-opt" data-k="${k}" disabled><b>${isOX ? (o === 'O' ? '⭕' : '❌') : '①②③④⑤⑥'[k]}</b>${formatRichText(o)}</button>`).join('')}</div>`
       : `<div class="q-answer" id="q-answer">정답: <b>${formatRichText(q.a)}</b></div>`}
     <div class="q-msg" id="q-msg">💬 “${esc(pick(persona.think))}”</div>
@@ -155,6 +167,7 @@ async function runAIPending(sid) {
   const N = boardN(S);
   const me = S.turn;
   const T = S.teams[me];
+  const actor = aiActorLabel(T);
   const lines = getLines(N);
   const lo = lineOwners(S);
   const conf = AI_CONF[T.aiLevel || 'normal'] || AI_CONF.normal;
@@ -176,7 +189,7 @@ async function runAIPending(sid) {
     S.tiles[chosen].opened = true;
     actions.triggerTileFx([chosen], 'just-claimed');
     sfx('grab');
-    toast(`🤖 PC가 ${chosen + 1}번 칸을 차지했어요!`);
+    toast(`${actor}가 ${chosen + 1}번 칸을 차지했어요!`);
     addLog(`${T.name} 🚩 ${chosen + 1}번 칸 땅따먹기`);
     finishAction();
     return;
@@ -189,7 +202,7 @@ async function runAIPending(sid) {
       T.stats.steals++;
       actions.triggerTileFx([chosen], 'just-stolen');
       sfx('steal');
-      toast(`🤖 PC가 ${chosen + 1}번 칸을 빼앗았어요!`);
+      toast(`${actor}가 ${chosen + 1}번 칸을 빼앗았어요!`);
       addLog(`${T.name} 🗡️ ${S.teams[o].name}의 ${chosen + 1}번 칸 뺏기`);
     }
     finishAction();
@@ -217,7 +230,7 @@ async function runAIPending(sid) {
       T.stats.steals++;
       actions.triggerTileFx([first, second], 'just-stolen');
       sfx('steal');
-      toast(`🤖 PC가 ${first + 1}번 ↔ ${second + 1}번 칸을 바꿨어요!`);
+      toast(`${actor}가 ${first + 1}번 ↔ ${second + 1}번 칸을 바꿨어요!`);
       addLog(`${T.name} 🔄 ${first + 1}번 ↔ ${S.teams[o].name}의 ${second + 1}번`);
     }
     finishAction();
@@ -293,7 +306,7 @@ export function showCards() {
   const isAI = !!(S.teams[S.turn] && S.teams[S.turn].isAI);
   const hasLiveVote = !isAI && !!app.liveRoom && !!actions.broadcastLiveCardVoteStart;
   const box = openModal(`
-    <div class="cards-title">${isAI ? '🤖 PC가 카드를 고르고 있어요...' : `${teamTag(S.turn)} 정답 보상! 카드를 한 장 고르세요`}</div>
+    <div class="cards-title">${isAI ? `${aiActorLabel(S.teams[S.turn])}가 카드를 고르고 있어요...` : `${teamTag(S.turn)} 정답 보상! 카드를 한 장 고르세요`}</div>
     <div id="card-vote-bar" class="card-vote-bar ${hasLiveVote ? '' : 'hidden'}"></div>
     <div class="cards">${cards.map((c, k) => `<button class="card" data-k="${k}" aria-label="${k + 1}번 카드"><div class="card-inner"><div class="card-back"><span class="card-vote-badge hidden" data-cv="${k}"></span><span class="cnum">${k + 1}</span><small class="cq">?</small></div>${cardFront(c)}</div></button>`).join('')}</div>
     <div class="cards-foot" id="cards-foot">${isAI ? '<button type="button" class="pbtn sm white" id="ai-skip">⏩ 빠르게<kbd class="kh">Space</kbd></button>' : ''}</div>`, 'wide', 'cards', () => {
@@ -499,7 +512,7 @@ async function applyReward(r) {
         const others = S.teams.map((_, k) => k).filter(k => k !== me);
         if (others.length === 1) {
           if (T.isAI) {
-            toast(`🤖 PC가 ${r.icon} ${r.name} 카드를 사용해요!`);
+            toast(`${aiActorLabel(T)}가 ${r.icon} ${r.name} 카드를 사용해요!`);
             await aiWait(450, 150);
             await waitConfirmClear(sid);
             if (!isAISessionAlive(sid)) return;

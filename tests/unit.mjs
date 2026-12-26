@@ -13,7 +13,7 @@ const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 const coreMatch = sw.match(/const CORE = \[([\s\S]*?)\];/);
 assert(coreMatch, 'CORE array missing in sw.js');
 const coreEntries = [...coreMatch[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
-assert.equal(coreEntries.length, 39, `Expected 39 CORE entries, got ${coreEntries.length}`);
+assert.equal(coreEntries.length, 41, `Expected 41 CORE entries, got ${coreEntries.length}`);
 for (const e of coreEntries) {
   if (e === './') continue;
   const p = path.join(root, e.replace(/^\.\//, ''));
@@ -268,7 +268,7 @@ const wbSaved = storage.loadWrongBank()[0];
 assert.deepEqual(wbSaved.orderItems, ['알', '애벌레', '번데기']);
 assert.equal(wbSaved.listen, 'butterfly');
 
-const { resolveUniqueLiveAlias, pickBalancedTeamIdx, rebalanceLiveTeams } = await import('../src/core/engine.js');
+const { resolveUniqueLiveAlias, pickBalancedTeamIdx, rebalanceLiveTeams, syncTeamPalettes, pruneStaleStudents } = await import('../src/core/engine.js');
 const stuList = [{ alias: '민수', uid: 'u1', teamIdx: 0 }, { alias: '지영', uid: 'u2', teamIdx: 0 }];
 assert.equal(resolveUniqueLiveAlias(stuList, '민수', 'u1'), '민수');
 assert.equal(resolveUniqueLiveAlias(stuList, '민수', 'u3'), '민수#2');
@@ -285,4 +285,68 @@ assert.equal(rebal.filter(x => x.teamIdx === 1).length, 2);
 storage.clearLiveReports();
 assert.equal(storage.loadLiveReports().length, 0);
 
-console.log('단위 테스트 통과: CORE 39종·세트 15종·실시간 순서채점/별명중복방지/모둠자동배정·약점보존·수업가이드·보스전 정상');
+// 14. Colorblind palette sync, stale student pruning, TTS voice picker & realtime heartbeat timeout
+const { TEAM_PRESETS, COLORBLIND_PALETTE } = await import('../src/data/sets.js');
+const palState = {
+  settings: { colorblind: true },
+  teams: [{ color: TEAM_PRESETS[0].color, dark: TEAM_PRESETS[0].dark, light: TEAM_PRESETS[0].light }]
+};
+syncTeamPalettes(palState, TEAM_PRESETS, COLORBLIND_PALETTE);
+assert.equal(palState.teams[0].color, COLORBLIND_PALETTE[0].color);
+palState.settings.colorblind = false;
+syncTeamPalettes(palState, TEAM_PRESETS, COLORBLIND_PALETTE);
+assert.equal(palState.teams[0].color, TEAM_PRESETS[0].color);
+
+const idleMap = new Map([
+  ['alive', { alias: 'alive', lastSeen: 100000 }],
+  ['ghost', { alias: 'ghost', lastSeen: 1000 }]
+]);
+const pruned = pruneStaleStudents(idleMap, 120000, 90000);
+assert.deepEqual(pruned, ['ghost']);
+assert(idleMap.has('alive') && !idleMap.has('ghost'));
+
+const { pickPreferredVoice } = await import('../src/utils/audio.js');
+const mockVoices = [
+  { name: 'Generic KO', lang: 'ko-KR', default: true },
+  { name: 'Microsoft SunHi Online (Natural) - Korean', lang: 'ko-KR', default: false },
+  { name: 'Microsoft David Desktop', lang: 'en-US', default: true },
+  { name: 'Google US English', lang: 'en-US', default: false }
+];
+assert.equal(pickPreferredVoice(mockVoices, 'ko-KR')?.name, 'Microsoft SunHi Online (Natural) - Korean');
+assert.equal(pickPreferredVoice(mockVoices, 'en-US')?.name, 'Google US English');
+
+const { createLiveChannel, HEARTBEAT_TIMEOUT_MS } = await import('../src/utils/realtime.js');
+assert.equal(HEARTBEAT_TIMEOUT_MS, 10000);
+let closedByHb = false;
+class FakeWS {
+  static OPEN = 1;
+  constructor() {
+    this.readyState = FakeWS.OPEN;
+    setTimeout(() => this.onopen && this.onopen(), 5);
+  }
+  send(raw) {
+    const msg = JSON.parse(raw);
+    if (msg.event === 'phx_join') {
+      setTimeout(() => this.onmessage && this.onmessage({ data: JSON.stringify({ event: 'phx_reply', topic: msg.topic, payload: { status: 'ok' } }) }), 5);
+    }
+    // intentionally omit phx_reply for heartbeat to verify timeout reconnect
+  }
+  close() {
+    this.readyState = 3;
+    closedByHb = true;
+    if (this.onclose) this.onclose();
+  }
+}
+const statuses = [];
+const ch = createLiveChannel('AB23CD', {
+  onStatus: s => statuses.push(s),
+  heartbeatIntervalMs: 35,
+  heartbeatTimeoutMs: 20,
+  WebSocketImpl: FakeWS
+});
+await new Promise(r => setTimeout(r, 120));
+ch.close();
+assert(statuses.includes('connected'), 'Mock live channel should reach connected');
+assert(closedByHb && statuses.includes('reconnecting'), 'Heartbeat timeout should close socket and reconnect');
+
+console.log('단위 테스트 통과: CORE 41종(로컬폰트)·세트 15종·색약동기화·미접속정리·TTS음성·하트비트타임아웃 정상');

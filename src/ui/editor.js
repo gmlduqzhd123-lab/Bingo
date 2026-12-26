@@ -609,7 +609,15 @@ export function initEditor() {
     const parsed = parseQuestions(text).list;
     if (!parsed.length) { toast('공유할 수 있는 문제가 없어요'); return; }
     const name = $('#ed-name').value.trim() || '공유 문제 세트';
-    openShareModal({ name, rawText: text, count: parsed.length, editingId, onRenderList: renderSetList });
+    openShareModal({
+      name,
+      rawText: text,
+      count: parsed.length,
+      editingId,
+      subject: $('#ed-subject')?.value || '',
+      grade: $('#ed-grade')?.value || '',
+      onRenderList: renderSetList
+    });
   };
 
   $('#ed-file').addEventListener('change', e => {

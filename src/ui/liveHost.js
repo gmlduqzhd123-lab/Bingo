@@ -1,5 +1,5 @@
 import { isLiveAnswerMatch } from '../core/questions.js';
-import { boardN, score, resolveUniqueLiveAlias, pickBalancedTeamIdx, rebalanceLiveTeams } from '../core/engine.js';
+import { boardN, score, resolveUniqueLiveAlias, pickBalancedTeamIdx, rebalanceLiveTeams, pruneStaleStudents } from '../core/engine.js';
 import { saveLiveReport, buildLiveReportCsv } from '../utils/storage.js';
 import { makeQRSvg } from '../utils/qr.js';
 import { createLiveChannel } from '../utils/realtime.js';
@@ -8,6 +8,7 @@ import { sfx } from '../utils/audio.js';
 import { $, esc, app, actions, toast, isReducedMotion, openModal, closeModal, isPCBusyTurn, saveSetup, liveStatusText } from './shared.js';
 
 const ALLOWED_REACTS = ['👏', '🔥', '😮', '🎉', '💪', '😂'];
+const STALE_STUDENT_MS = 90000;
 
 function genRoomCode() {
   const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -255,22 +256,45 @@ export function exportLiveReportCsv(report = null) {
 function renderHostRosterHtml(room, S) {
   const list = [...room.students.values()];
   if (!list.length) return '<p class="hint" style="margin:6px 0">아직 입장한 학생이 없어요.</p>';
+  const now = Date.now();
   return `<div class="set-list" style="max-height:140px;overflow:auto;margin-top:6px">${list.map(st => {
     const tm = st.teamIdx >= 0 && S?.teams[st.teamIdx] ? `${S.teams[st.teamIdx].emoji}${esc(S.teams[st.teamIdx].name)}` : '팀 미선택';
     const sc = room.scores.get(st.alias);
     const scTag = sc && sc.total ? ` · ⭕${sc.correct}/${sc.total}` : '';
-    return `<div class="item"><div class="nm">${esc(st.avatar || '👤')} ${esc(st.alias)} <span class="n">· ${tm}${scTag}</span></div><button type="button" class="pbtn sm bad" data-kick="${esc(st.alias)}">내보내기</button></div>`;
+    const staleTag = st.lastSeen && now - st.lastSeen >= STALE_STUDENT_MS ? '<span class="hl-stale-tag">응답없음</span>' : '';
+    return `<div class="item"><div class="nm">${esc(st.avatar || '👤')} ${esc(st.alias)} <span class="n">· ${tm}${scTag}</span>${staleTag}</div><button type="button" class="pbtn sm bad" data-kick="${esc(st.alias)}">내보내기</button></div>`;
   }).join('')}</div>`;
 }
 
 function renderLobbyRosterHtml(room, S) {
   const list = [...room.students.values()];
   if (!list.length) return '<span class="hint" style="margin:6px 0">학생들이 QR이나 코드로 입장하면 여기에 이름표가 쏙쏙 올라옵니다!</span>';
+  const now = Date.now();
   return list.map(st => {
     const tm = st.teamIdx >= 0 && S?.teams[st.teamIdx] ? S.teams[st.teamIdx] : null;
     const style = tm ? ` style="--lc:${tm.color}"` : '';
-    return `<span class="ll-chip"${style}>${esc(st.avatar || '🦊')} <b>${esc(st.alias)}</b>${tm ? ` <small>${tm.emoji}${esc(tm.name)}</small>` : ''}</span>`;
+    const isStale = st.lastSeen && now - st.lastSeen >= STALE_STUDENT_MS;
+    return `<span class="ll-chip${isStale ? ' stale' : ''}"${style}>${esc(st.avatar || '🦊')} <b>${esc(st.alias)}</b>${tm ? ` <small>${tm.emoji}${esc(tm.name)}</small>` : ''}${isStale ? ' <small>⏳</small>' : ''}</span>`;
   }).join('');
+}
+
+function pruneGhostStudents() {
+  const room = app.liveRoom;
+  if (!room) return;
+  const removed = pruneStaleStudents(room.students, Date.now(), STALE_STUDENT_MS);
+  if (!removed.length) {
+    toast('✅ 현재 참여 중인 학생이 모두 정상 접속 중이에요!');
+    return;
+  }
+  removed.forEach(alias => {
+    room.tileVotes.delete(alias);
+    room.qAnswers.delete(alias);
+    if (room.cardVote) room.cardVote.votes.delete(alias);
+  });
+  if (room.cardVote) refreshLiveCardVoteUI();
+  refreshLiveHostUI();
+  if (app.S && $('#screen-game').classList.contains('active') && actions.renderBanner) actions.renderBanner();
+  toast(`🧹 응답이 없는 학생 ${removed.length}명을 정리했어요`);
 }
 
 export function closeLiveLobbyOverlay() {
@@ -307,6 +331,7 @@ export function openLiveLobbyOverlay() {
       </div>
       <div class="m-actions" style="margin-top:8px">
         ${app.S && app.S.settings.playMode === 'team' && app.S.teams.length > 1 ? '<button type="button" class="pbtn blue" id="ll-balance">🎲 모둠 균등 배정</button>' : ''}
+        <button type="button" class="pbtn white" id="ll-prune">🧹 미접속 정리</button>
         <button type="button" class="pbtn white" id="ll-copy">📋 참여 주소 복사</button>
         <button type="button" class="pbtn gold big" id="ll-close">🚩 전원 입장 완료 · 게임으로</button>
       </div>
@@ -315,6 +340,7 @@ export function openLiveLobbyOverlay() {
   if ($('#ll-balance')) {
     $('#ll-balance').onclick = () => balanceLiveRoomTeams();
   }
+  if ($('#ll-prune')) $('#ll-prune').onclick = () => pruneGhostStudents();
   $('#ll-copy').onclick = async () => {
     try { await navigator.clipboard.writeText(joinUrl); toast('📋 참여 주소를 복사했어요!'); }
     catch { toast(`방 코드: ${room.code}`); }
@@ -440,6 +466,7 @@ function makeSoloRacePayload(S) {
 
 export function closeHostLiveRoom() {
   if (!app.liveRoom) return;
+  if (app.liveRoom.staleTimer) { clearInterval(app.liveRoom.staleTimer); app.liveRoom.staleTimer = null; }
   archiveLiveReport();
   closeLiveLobbyOverlay();
   try { app.liveRoom.ch.send('room_closed', {}); } catch {}
@@ -486,8 +513,13 @@ function startHostLiveRoom() {
     cardVote: null,
     reactionsMuted: false,
     status: 'connecting',
+    staleTimer: null,
     ch: null
   };
+  room.staleTimer = setInterval(() => {
+    if (!app.liveRoom || app.liveRoom !== room) { clearInterval(room.staleTimer); return; }
+    if ($('#hl-roster') || $('#ll-roster')) refreshLiveHostUI();
+  }, 30000);
   room.ch = createLiveChannel(code, {
     onStatus(st) {
       room.status = st;
@@ -538,6 +570,23 @@ function startHostLiveRoom() {
             count: room.cardVote.count
           });
         }
+      } else if (ev === 'student_ping') {
+        const uid = String(pl.uid || '').slice(0, 24);
+        const st = room.students.get(who);
+        if (st) {
+          st.lastSeen = Date.now();
+          if (uid && !st.uid) st.uid = uid;
+        } else {
+          const resolved = resolveUniqueLiveAlias(room.students.values(), who, uid);
+          room.students.set(resolved, {
+            alias: resolved,
+            uid,
+            avatar: String(pl.avatar || '🦊').slice(0, 4),
+            teamIdx: Number(pl.teamIdx ?? -1),
+            lastSeen: Date.now()
+          });
+          refreshLiveHostUI();
+        }
       } else if (ev === 'team_pick') {
         const uid = String(pl.uid || '').slice(0, 24);
         const st = room.students.get(who) || { alias: who, uid, avatar: '🦊', teamIdx: -1, lastSeen: Date.now() };
@@ -557,6 +606,8 @@ function startHostLiveRoom() {
         refreshLiveHostUI();
         if (S && $('#screen-game').classList.contains('active') && actions.renderBanner) actions.renderBanner();
       } else if (ev === 'sync_req') {
+        const existingStu = room.students.get(who);
+        if (existingStu) existingStu.lastSeen = Date.now();
         broadcastLiveState();
         if (pl.alias && room.scores.has(who)) room.ch.send('score_sync', { alias: who, ...room.scores.get(who) });
         if (room.soloRace && S) room.ch.send('solo_race_start', makeSoloRacePayload(S));
@@ -571,6 +622,8 @@ function startHostLiveRoom() {
           });
         }
       } else if (ev === 'solo_progress') {
+        const existingStu = room.students.get(who);
+        if (existingStu) existingStu.lastSeen = Date.now();
         const prev = room.raceProgress.get(who);
         const rec = {
           alias: who,
@@ -588,12 +641,16 @@ function startHostLiveRoom() {
       } else if (ev === 'tile_vote') {
         const idx = Number(pl.tile);
         if (Number.isInteger(idx) && idx >= 0 && idx < (S ? S.tiles.length : 25)) {
-          if (!room.students.has(who)) room.students.set(who, { alias: who, avatar: '🦊', teamIdx: Number(pl.teamIdx ?? -1), lastSeen: Date.now() });
+          const curStu = room.students.get(who);
+          if (curStu) curStu.lastSeen = Date.now();
+          else room.students.set(who, { alias: who, avatar: '🦊', teamIdx: Number(pl.teamIdx ?? -1), lastSeen: Date.now() });
           room.tileVotes.set(who, idx);
           if (S && $('#screen-game').classList.contains('active') && actions.renderBanner) actions.renderBanner();
         }
       } else if (ev === 'card_vote') {
         const cardIdx = Number(pl.cardIdx);
+        const curStu = room.students.get(who);
+        if (curStu) curStu.lastSeen = Date.now();
         if (room.cardVote && room.cardVote.active && Number.isInteger(cardIdx) && cardIdx >= 0 && cardIdx < (room.cardVote.count || 3)) {
           room.cardVote.votes.set(who, cardIdx);
           refreshLiveCardVoteUI();
@@ -601,12 +658,15 @@ function startHostLiveRoom() {
       } else if (ev === 'q_answer') {
         const st = room.students.get(who) || { alias: who, avatar: '🦊', teamIdx: Number(pl.teamIdx ?? -1), lastSeen: Date.now() };
         if (pl.teamIdx != null) st.teamIdx = Number(pl.teamIdx);
+        st.lastSeen = Date.now();
         room.students.set(who, st);
         if (pl.qIndex === room.qIndex) {
           room.qAnswers.set(who, { answer: String(pl.answer || '').slice(0, 80), teamIdx: st.teamIdx });
           refreshLiveHostUI();
         }
       } else if (ev === 'buzzer') {
+        const curStu = room.students.get(who);
+        if (curStu) curStu.lastSeen = Date.now();
         if (pl.qIndex === room.qIndex && !room.buzzes.some(b => b.alias === who)) {
           const st = room.students.get(who);
           const tIdx = pl.teamIdx != null ? Number(pl.teamIdx) : (st ? st.teamIdx : -1);
@@ -618,6 +678,8 @@ function startHostLiveRoom() {
           refreshLiveHostUI();
         }
       } else if (ev === 'reaction') {
+        const curStu = room.students.get(who);
+        if (curStu) curStu.lastSeen = Date.now();
         if (room.reactionsMuted) return;
         const emo = ALLOWED_REACTS.includes(pl.emoji) ? pl.emoji : '👏';
         showReactionChip(who, emo);
@@ -646,6 +708,7 @@ export function openHostLiveModal() {
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px">
         <button type="button" class="pbtn sm blue" id="hl-lobby-btn">🖥️ 대기실(대형 QR) 열기</button>
         ${app.S.settings.playMode === 'team' && app.S.teams.length > 1 ? '<button type="button" class="pbtn sm ok" id="hl-balance-btn">🎲 모둠 균등 배정</button>' : ''}
+        <button type="button" class="pbtn sm white" id="hl-prune-btn">🧹 미접속 정리</button>
         <button type="button" class="pbtn sm white" id="hl-export-csv">📊 수업 리포트(.csv)</button>
       </div>
     </div>
@@ -665,6 +728,7 @@ export function openHostLiveModal() {
     </div>`, 'narrow', 'info');
   $('#hl-lobby-btn').onclick = () => { closeModal(); openLiveLobbyOverlay(); };
   if ($('#hl-balance-btn')) $('#hl-balance-btn').onclick = () => balanceLiveRoomTeams();
+  if ($('#hl-prune-btn')) $('#hl-prune-btn').onclick = () => pruneGhostStudents();
   if ($('#hl-auto-team')) {
     $('#hl-auto-team').onchange = e => {
       liveRoom.autoAssignTeam = e.target.checked;

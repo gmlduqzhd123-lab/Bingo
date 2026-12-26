@@ -1,3 +1,5 @@
+const CARD_FONT = '"NanumSquareRound","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -23,7 +25,7 @@ export function exportResultCardPng({ setName = '빙고 퀴즈', boardSize = 5, 
     space: ['#1e1b4b', '#0f172a', '#f8fafc', '#1e293b'],
     chalkboard: ['#14532d', '#052e16', '#f8fafc', '#166534']
   };
-  const [c1, c2, tx, cardBg] = palettes[theme] || palettes.forest;
+  const [c1, c2, , cardBg] = palettes[theme] || palettes.forest;
 
   const grad = ctx.createLinearGradient(0, 0, W, H);
   grad.addColorStop(0, c1);
@@ -45,11 +47,11 @@ export function exportResultCardPng({ setName = '빙고 퀴즈', boardSize = 5, 
   // Header
   ctx.textAlign = 'center';
   ctx.fillStyle = innerTx;
-  ctx.font = '900 44px "Pretendard","Noto Sans KR",system-ui,sans-serif';
+  ctx.font = `900 44px ${CARD_FONT}`;
   ctx.fillText(headline.slice(0, 26), W / 2, 108);
 
   ctx.fillStyle = mutedTx;
-  ctx.font = '700 22px "Pretendard","Noto Sans KR",system-ui,sans-serif';
+  ctx.font = `700 22px ${CARD_FONT}`;
   const today = new Date().toLocaleDateString('ko-KR');
   ctx.fillText(`${setName} · ${boardSize}×${boardSize} 빙고 · ${today}`, W / 2, 148);
 
@@ -85,28 +87,28 @@ export function exportResultCardPng({ setName = '빙고 퀴즈', boardSize = 5, 
     ctx.fill();
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 21px "Pretendard","Noto Sans KR",system-ui,sans-serif';
+    ctx.font = `900 21px ${CARD_FONT}`;
     ctx.fillText(`${medals[st.rank] || '🎖️'} ${st.rank}위 · ${st.emoji || ''} ${String(st.name || '').slice(0, 8)}`, x0 + cardW / 2, y0 + 30);
 
     ctx.fillStyle = innerTx;
-    ctx.font = '900 40px "Pretendard","Noto Sans KR",system-ui,sans-serif';
+    ctx.font = `900 40px ${CARD_FONT}`;
     ctx.fillText(`${st.score}점`, x0 + cardW / 2, y0 + (rowsCount === 1 ? 128 : 102));
 
     ctx.fillStyle = mutedTx;
-    ctx.font = '700 18px "Pretendard","Noto Sans KR",system-ui,sans-serif';
+    ctx.font = `700 18px ${CARD_FONT}`;
     ctx.fillText(`땅 ${st.tiles}칸 · 빙고 ${st.bingos}줄`, x0 + cardW / 2, y0 + (rowsCount === 1 ? 172 : 134));
 
     if (st.award) {
       ctx.fillStyle = '#d97706';
-      ctx.font = '800 18px "Pretendard","Noto Sans KR",system-ui,sans-serif';
+      ctx.font = `800 18px ${CARD_FONT}`;
       ctx.fillText(st.award.slice(0, 18), x0 + cardW / 2, y0 + (rowsCount === 1 ? 226 : 164));
     }
   });
 
   // Footer
   ctx.fillStyle = mutedTx;
-  ctx.font = '700 17px "Pretendard","Noto Sans KR",system-ui,sans-serif';
-  ctx.fillText(`빙고 땅따먹기 퀴즈 · 엽쌤 교실 퀴즈 앱 (${tx ? '' : ''}gmlduqzhd123-lab.github.io/Bingo)`, W / 2, H - 56);
+  ctx.font = `700 17px ${CARD_FONT}`;
+  ctx.fillText('빙고 땅따먹기 퀴즈 · 엽쌤 교실 퀴즈 앱 (gmlduqzhd123-lab.github.io/Bingo)', W / 2, H - 56);
 
   const dataUrl = canvas.toDataURL('image/png');
   const a = document.createElement('a');
@@ -153,24 +155,24 @@ export function exportStudyCertPng({ studentName = '학생', setName = '빙고 �
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#92400e';
-  ctx.font = '900 22px "Pretendard","Noto Sans KR",system-ui,sans-serif';
+  ctx.font = `900 22px ${CARD_FONT}`;
   ctx.fillText('BINGO QUIZ · CLASSROOM LEARNING CERTIFICATE', W / 2, 114);
 
   ctx.fillStyle = '#1f160c';
-  ctx.font = '900 50px "Pretendard","Noto Sans KR",system-ui,sans-serif';
+  ctx.font = `900 50px ${CARD_FONT}`;
   ctx.fillText(playMode === 'coop' ? '🐉 학급 보스전 클리어 인증서' : '📜 퀴즈 복습 완료 인증서', W / 2, 178);
 
   ctx.fillStyle = '#b45309';
-  ctx.font = '900 42px "Pretendard","Noto Sans KR",system-ui,sans-serif';
+  ctx.font = `900 42px ${CARD_FONT}`;
   ctx.fillText(`${String(studentName || '학생').slice(0, 16)}`, W / 2, 256);
 
   ctx.fillStyle = '#4a3922';
-  ctx.font = '700 24px "Pretendard","Noto Sans KR",system-ui,sans-serif';
+  ctx.font = `700 24px ${CARD_FONT}`;
   ctx.fillText(`“${String(setName || '빙고 퀴즈').slice(0, 32)}” 학습을 성실하게 완료했어요!`, W / 2, 304);
 
   const starStr = '★'.repeat(Math.max(1, Math.min(3, stars || 1))) + '☆'.repeat(3 - Math.max(1, Math.min(3, stars || 1)));
   ctx.fillStyle = '#f59e0b';
-  ctx.font = '900 46px system-ui,sans-serif';
+  ctx.font = `900 46px ${CARD_FONT}`;
   ctx.fillText(starStr, W / 2, 366);
 
   const metrics = [
@@ -193,16 +195,16 @@ export function exportStudyCertPng({ studentName = '학생', setName = '빙고 �
     ctx.stroke();
 
     ctx.fillStyle = '#78350f';
-    ctx.font = '800 18px "Pretendard","Noto Sans KR",system-ui,sans-serif';
+    ctx.font = `800 18px ${CARD_FONT}`;
     ctx.fillText(m.label, x0 + cardW / 2, y0 + 40);
 
     ctx.fillStyle = '#1f160c';
-    ctx.font = '900 30px "Pretendard","Noto Sans KR",system-ui,sans-serif';
+    ctx.font = `900 30px ${CARD_FONT}`;
     ctx.fillText(m.val, x0 + cardW / 2, y0 + 88);
   });
 
   ctx.fillStyle = '#6b5a42';
-  ctx.font = '700 20px "Pretendard","Noto Sans KR",system-ui,sans-serif';
+  ctx.font = `700 20px ${CARD_FONT}`;
   ctx.fillText(`발급일: ${today} · 빙고 땅따먹기 퀴즈 (gmlduqzhd123-lab.github.io/Bingo)`, W / 2, 584);
 
   const dataUrl = canvas.toDataURL('image/png');

@@ -32,7 +32,21 @@ export function openQrZoom(title, count, svgHtml) {
   $('#qr-zoom-close').focus();
 }
 
-export function openPublishLibraryModal(name, text, count) {
+function matchSelectOption(sel, raw, fallback) {
+  if (!sel || !raw) return fallback;
+  const val = String(raw).trim();
+  const opts = [...sel.options].map(o => o.value);
+  if (opts.includes(val)) return val;
+  if (/1.*2/.test(val) && opts.includes('1~2학년')) return '1~2학년';
+  if (/3.*4/.test(val) && opts.includes('3~4학년')) return '3~4학년';
+  if (/5.*6/.test(val) && opts.includes('5~6학년')) return '5~6학년';
+  if (/초등/.test(val) && opts.includes('초등')) return '초등';
+  if (/중등/.test(val) && opts.includes('중등')) return '중등';
+  if (/고등/.test(val) && opts.includes('고등')) return '고등';
+  return fallback;
+}
+
+export function openPublishLibraryModal(name, text, count, { subject = '', grade = '' } = {}) {
   openModal(`
     <p class="m-title">🏛️ 공개 문제 창고에 등록</p>
     <p class="m-desc">다른 선생님들도 검색해서 수업에 쓸 수 있게 공유해요.</p>
@@ -48,6 +62,8 @@ export function openPublishLibraryModal(name, text, count) {
         <button type="button" class="pbtn white" id="m-close">취소</button>
       </div>
     </form>`, 'narrow', 'info');
+  if ($('#pub-subj') && subject) $('#pub-subj').value = matchSelectOption($('#pub-subj'), subject, '상식');
+  if ($('#pub-grade') && grade) $('#pub-grade').value = matchSelectOption($('#pub-grade'), grade, '전학년');
   $('#m-close').onclick = closeModal;
   $('#pub-form').onsubmit = async e => {
     e.preventDefault();
@@ -75,7 +91,7 @@ export function openPublishLibraryModal(name, text, count) {
   };
 }
 
-export async function openShareModal({ name, rawText, count, editingId = null, onRenderList = null, forceNew = false }) {
+export async function openShareModal({ name, rawText, count, editingId = null, subject = '', grade = '', onRenderList = null, forceNew = false }) {
   const text = await inlineIdbImagesInText(rawText);
   const token = await encodeSetShare(name, text);
   const baseUrl = location.href.split('#')[0].split('?')[0];
@@ -106,6 +122,8 @@ export async function openShareModal({ name, rawText, count, editingId = null, o
 
   let mode = cloudResult ? 'cloud' : 'offline';
   const curEditingSet = editingId ? savedSets().find(s => s.id === editingId) : null;
+  const resolvedSubject = subject || curEditingSet?.subject || '';
+  const resolvedGrade = grade || curEditingSet?.grade || '';
   const existingCode = curEditingSet?.shareCode || cloudResult?.code || '';
   const renderShareBody = () => {
     const activeUrl = mode === 'cloud' && cloudResult ? cloudResult.shareUrl : offlineUrl;
@@ -161,7 +179,7 @@ export async function openShareModal({ name, rawText, count, editingId = null, o
     if ($('#sh-analytics') && cloudResult && actions.openAnalyticsModal) {
       $('#sh-analytics').onclick = () => actions.openAnalyticsModal(cloudResult.code, name);
     }
-    if ($('#sh-new-code')) $('#sh-new-code').onclick = () => openShareModal({ name, rawText: text, count, editingId, onRenderList, forceNew: true });
+    if ($('#sh-new-code')) $('#sh-new-code').onclick = () => openShareModal({ name, rawText: text, count, editingId, subject: resolvedSubject, grade: resolvedGrade, onRenderList, forceNew: true });
     if ($('#sh-pin-new')) {
       $('#sh-pin-new').onclick = async () => {
         const pin = ($('#sh-edit-pin')?.value || '').trim();
@@ -199,7 +217,7 @@ export async function openShareModal({ name, rawText, count, editingId = null, o
         }
       };
     }
-    $('#sh-publish').onclick = () => openPublishLibraryModal(name, text, count);
+    $('#sh-publish').onclick = () => openPublishLibraryModal(name, text, count, { subject: resolvedSubject, grade: resolvedGrade });
     $('#sh-copy').onclick = async () => {
       try { await navigator.clipboard.writeText(activeUrl); toast('📋 공유 링크를 복사했어요!'); }
       catch {

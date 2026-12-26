@@ -20,6 +20,10 @@ for (const width of [390, 1280]) {
 
   const check = await page.evaluate(() => ({
     title: document.title.trim(),
+    hasToyShell: !!document.querySelector('.title-shell'),
+    mascotBlocks: document.querySelectorAll('#title-blocks .tblock').length,
+    logoChars: document.querySelectorAll('#title-logo .lc').length,
+    fontLoaded: [...(document.fonts || [])].some(f => /NanumSquareRound/i.test(f.family) && f.status === 'loaded'),
     install: !!document.querySelector('[data-ys-install],.install-btn,#installApp,.install-button')
       || [...document.querySelectorAll('button,a')].some(b => /앱\s?설치|📲/.test(b.textContent)),
     qr: !!document.querySelector('[data-qr],[data-qr-btn],#qrApp,.qr-button')
@@ -33,6 +37,10 @@ for (const width of [390, 1280]) {
     overflow: document.documentElement.scrollWidth - innerWidth,
   }));
   if (!check.title) problems.push(`${width}px: 제목(<title>)이 비어 있음`);
+  if (!check.hasToyShell || check.mascotBlocks !== 5 || check.logoChars !== 8) {
+    problems.push(`${width}px: 메인 토이북 레이아웃/마스코트 5블록/로고 8글자 누락`);
+  }
+  if (!check.fontLoaded) problems.push(`${width}px: 로컬 NanumSquareRound 웹폰트가 로드되지 않음`);
   if (!check.install || !check.qr) problems.push(`${width}px: 📲 설치·📱 QR 버튼이 없음`);
   if (!check.codeBtn || !check.liveBtn || !check.libBtn || !check.hofBtn || !check.repBtn || !check.keysBtn) {
     problems.push(`${width}px: 첫 화면 핵심 버튼(코드/실시간/창고/명예의전당/리포트/단축키) 누락`);
@@ -300,9 +308,19 @@ for (const width of [390, 1280]) {
     if (!missionOk) problems.push('1280px: 1인 복습 미니 미션 바/기호 범례/실시간 방 숨김이 올바르지 않음');
     await page.click('#g-settings');
     await page.waitForTimeout(150);
-    const qsOk = await page.evaluate(() => !!(document.getElementById('qs-theme') && document.getElementById('qs-bigscreen') && document.getElementById('qs-listen')));
+    const qsOk = await page.evaluate(() => !!(document.getElementById('qs-theme') && document.getElementById('qs-bigscreen') && document.getElementById('qs-listen') && document.getElementById('qs-cb')));
     if (!qsOk) problems.push('1280px: 게임 중 빠른 설정 모달이 열리지 않음');
     else {
+      // 색약 모드 즉시 토글 시 팀 카드 색상(--c)이 실시간 동기화되는지 확인
+      await page.click('#qs-cb');
+      await page.waitForTimeout(100);
+      const cbOnColor = await page.evaluate(() => document.querySelector('#side-left .tcard')?.style.getPropertyValue('--c')?.trim().toLowerCase());
+      await page.click('#qs-cb');
+      await page.waitForTimeout(100);
+      const cbOffColor = await page.evaluate(() => document.querySelector('#side-left .tcard')?.style.getPropertyValue('--c')?.trim().toLowerCase());
+      if (cbOnColor !== '#0072b2' || cbOffColor !== '#e5484d') {
+        problems.push(`1280px: 게임 중 색약 토글 시 팀 카드 색상이 즉시 갱신되지 않음 (${cbOnColor} / ${cbOffColor})`);
+      }
       await page.click('#m-close');
       await page.waitForTimeout(120);
     }
@@ -372,9 +390,27 @@ for (const width of [390, 1280]) {
     await page.click('#btn-editor');
     await page.waitForTimeout(150);
     await page.fill('#ed-name', '스모크 짝짓기·순서 테스트');
+    await page.selectOption('#ed-subject', '과학');
+    await page.selectOption('#ed-grade', '5~6학년');
     const customLines = Array.from({ length: 5 }, () => '나라와 수도 연결 | 짝: 한국=서울, 일본=도쿄\n숫자 순서 배열 | 순서: 1 > 2 > 3').join('\n');
     await page.fill('#ed-text', customLines);
     await page.waitForTimeout(100);
+    // 편집기 메타데이터가 공유 → 공개 창고 등록 모달에 자동 반영되는지 확인 (테스트용 클라우드 업로드 차단)
+    await page.route('**/rest/v1/bingo_shared_sets*', route => route.abort());
+    await page.click('#ed-share');
+    await page.waitForSelector('#sh-publish', { timeout: 4000 });
+    await page.click('#sh-publish');
+    await page.waitForSelector('#pub-subj', { timeout: 3000 });
+    const pubMeta = await page.evaluate(() => ({
+      subj: document.getElementById('pub-subj')?.value,
+      grade: document.getElementById('pub-grade')?.value
+    }));
+    if (pubMeta.subj !== '과학' || pubMeta.grade !== '5~6학년') {
+      problems.push(`1280px: 편집기 과목·학년이 공개 창고 등록 모달에 자동 연동되지 않음 (${JSON.stringify(pubMeta)})`);
+    }
+    await page.click('#m-close');
+    await page.unroute('**/rest/v1/bingo_shared_sets*');
+    await page.waitForTimeout(150);
     await page.click('#ed-use');
     await page.waitForTimeout(150);
     await page.click('[data-bsize="3"]');
@@ -389,15 +425,34 @@ for (const width of [390, 1280]) {
     const bossOk = await page.evaluate(() => !document.getElementById('boss-hp-bar')?.classList.contains('hidden'));
     if (!bossOk) problems.push('1280px: 협동 보스전 체력 바(#boss-hp-bar)가 표시되지 않음');
 
+    // 팀 관리 모달 헤더(#tm-score)와 닫기 버튼(#modal-x-close) 비겹침 확인
+    await page.click('.tcard-manage');
+    await page.waitForTimeout(150);
+    const tmOverlap = await page.evaluate(() => {
+      const sc = document.getElementById('tm-score');
+      const xb = document.getElementById('modal-x-close');
+      if (!sc || !xb) return { ok: false, reason: 'missing' };
+      const a = sc.getBoundingClientRect();
+      const b = xb.getBoundingClientRect();
+      const overlap = !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+      return { ok: !overlap && xb.classList.contains('in-qhead'), overlap };
+    });
+    if (!tmOverlap.ok) problems.push(`1280px: 팀 관리 모달 헤더 점수와 X 버튼 배치 오류 (${JSON.stringify(tmOverlap)})`);
+    await page.click('#modal-x-close');
+    await page.waitForTimeout(120);
+
     await page.click('#g-live');
     await page.waitForTimeout(200);
-    const hasLobbyBtn = await page.evaluate(() => !!document.getElementById('hl-lobby-btn'));
-    if (!hasLobbyBtn) problems.push('1280px: 실시간 방 모달에 대기실 버튼(#hl-lobby-btn)이 없음');
+    const liveModalCheck = await page.evaluate(() => ({
+      hasLobbyBtn: !!document.getElementById('hl-lobby-btn'),
+      hasPruneBtn: !!document.getElementById('hl-prune-btn')
+    }));
+    if (!liveModalCheck.hasLobbyBtn || !liveModalCheck.hasPruneBtn) problems.push('1280px: 실시간 방 모달에 대기실/미접속 정리 버튼이 없음');
     else {
       await page.click('#hl-lobby-btn');
       await page.waitForTimeout(150);
-      const lobbyOk = await page.evaluate(() => !!document.getElementById('live-lobby-card'));
-      if (!lobbyOk) problems.push('1280px: 프로젝터 대기실 전체화면 보드(#live-lobby-card)가 열리지 않음');
+      const lobbyOk = await page.evaluate(() => !!(document.getElementById('live-lobby-card') && document.getElementById('ll-prune')));
+      if (!lobbyOk) problems.push('1280px: 프로젝터 대기실 보드(#live-lobby-card) 또는 미접속 정리 버튼이 열리지 않음');
       await page.click('#ll-close');
       await page.waitForTimeout(120);
     }
