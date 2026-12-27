@@ -47,13 +47,13 @@ export async function uploadSharedSet(title, content, questionCount, baseUrl = '
     const payload = pinHash ? { ...basePayload, edit_pin_hash: pinHash } : basePayload;
     let res = await sbFetch('bingo_shared_sets', {
       method: 'POST',
-      headers: { Prefer: 'return=representation' },
+      headers: { Prefer: 'return=minimal' },
       body: JSON.stringify(payload)
     });
     if (res.status === 400 && pinHash) {
       res = await sbFetch('bingo_shared_sets', {
         method: 'POST',
-        headers: { Prefer: 'return=representation' },
+        headers: { Prefer: 'return=minimal' },
         body: JSON.stringify(basePayload)
       });
     }
@@ -89,7 +89,8 @@ export async function updateSharedSet(rawCode, title, content, questionCount, ed
 export async function fetchSharedSet(rawCode) {
   const code = normalizeCode(rawCode);
   if (!code) throw new Error('INVALID_CODE');
-  const res = await sbFetch(`bingo_shared_sets?code=eq.${encodeURIComponent(code)}&select=code,title,content,question_count,created_at&limit=1`);
+  // 표를 통째로 읽을 수는 없고, 코드를 아는 사람만 그 세트 하나를 받는다
+  const res = await sbFetch('rpc/bingo_set_get', { method: 'POST', body: JSON.stringify({ p_code: code }) });
   if (!res.ok) throw new Error(`Fetch failed (${res.status})`);
   const rows = await res.json();
   return Array.isArray(rows) && rows.length ? rows[0] : null;
@@ -119,7 +120,8 @@ export async function submitReviewResult({ shareCode, studentAlias, playMode = '
 export async function fetchClassAnalytics(rawCode) {
   const code = normalizeCode(rawCode);
   if (!code) throw new Error('INVALID_CODE');
-  const res = await sbFetch(`bingo_review_results?share_code=eq.${encodeURIComponent(code)}&select=student_alias,play_mode,score,correct_count,wrong_count,won,missed_questions,created_at&order=created_at.desc&limit=200`);
+  // 학생 별명이 들어 있으므로 코드를 아는 사람에게만 그 세트의 결과를 준다
+  const res = await sbFetch('rpc/bingo_results_get', { method: 'POST', body: JSON.stringify({ p_code: code }) });
   if (!res.ok) throw new Error(`Analytics failed (${res.status})`);
   const rows = await res.json();
   const totalPlays = rows.length;
@@ -178,16 +180,18 @@ export async function hashPin(pin) {
   return 'fnv_' + (h >>> 0).toString(16);
 }
 
+// 수정 비밀번호 값(edit_pin_hash)은 서버가 내주지 않으므로 받을 칸을 꼭 적는다
+const LIB_COLS = 'id,title,subject,grade,author_alias,content,question_count,likes_count,downloads_count,report_count,created_at';
+
 export async function fetchPublicLibrary({ subject = 'all', query = '', sort = 'recent' } = {}) {
   try {
-    const extCols = 'id,title,subject,grade,author_alias,content,question_count,likes_count,downloads_count,report_count,created_at';
     const baseCols = 'id,title,subject,grade,author_alias,content,question_count,created_at';
     const makePath = cols => {
       let path = `bingo_public_library?select=${cols}&order=created_at.desc&limit=80`;
       if (subject && subject !== 'all') path += `&subject=eq.${encodeURIComponent(subject)}`;
       return path;
     };
-    let res = await sbFetch(makePath(extCols));
+    let res = await sbFetch(makePath(LIB_COLS));
     if (res.status === 400) res = await sbFetch(makePath(baseCols));
     if (!res.ok) return { items: [], cloudAvailable: false };
     let rows = await res.json();
@@ -219,13 +223,13 @@ export async function publishToPublicLibrary({ title, subject = '기타', grade 
     question_count: Math.max(1, Math.min(200, Number(questionCount) || 1))
   };
   const payload = pinHash ? { ...basePayload, edit_pin_hash: pinHash } : basePayload;
-  let res = await sbFetch('bingo_public_library', {
+  let res = await sbFetch(`bingo_public_library?select=${LIB_COLS}`, {
     method: 'POST',
     headers: { Prefer: 'return=representation' },
     body: JSON.stringify(payload)
   });
   if (res.status === 400 && pinHash) {
-    res = await sbFetch('bingo_public_library', {
+    res = await sbFetch(`bingo_public_library?select=${LIB_COLS}`, {
       method: 'POST',
       headers: { Prefer: 'return=representation' },
       body: JSON.stringify(basePayload)

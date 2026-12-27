@@ -396,7 +396,7 @@ for (const width of [390, 1280]) {
     await page.fill('#ed-text', customLines);
     await page.waitForTimeout(100);
     // 편집기 메타데이터가 공유 → 공개 창고 등록 모달에 자동 반영되는지 확인 (테스트용 클라우드 업로드 차단)
-    await page.route('**/rest/v1/bingo_shared_sets*', route => route.abort());
+    await page.route('**/rest/v1/**', route => route.abort());
     await page.click('#ed-share');
     await page.waitForSelector('#sh-publish', { timeout: 4000 });
     await page.click('#sh-publish');
@@ -409,7 +409,7 @@ for (const width of [390, 1280]) {
       problems.push(`1280px: 편집기 과목·학년이 공개 창고 등록 모달에 자동 연동되지 않음 (${JSON.stringify(pubMeta)})`);
     }
     await page.click('#m-close');
-    await page.unroute('**/rest/v1/bingo_shared_sets*');
+    await page.unroute('**/rest/v1/**');
     await page.waitForTimeout(150);
     await page.click('#ed-use');
     await page.waitForTimeout(150);
